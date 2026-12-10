@@ -2432,7 +2432,11 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans
    tanpa zoom double-tap (touch-action), tanpa bounce/pull-to-refresh browser
    (overscroll), teks UI tak bisa diseleksi (kecuali input & chat), gambar
    tidak bisa di-drag, tinggi layar pakai dvh, header menembus status bar
-   (safe-area) saat standalone, font input 16px (anti auto-zoom iOS). */
+   (safe-area) saat standalone, font input 16px (anti auto-zoom iOS).
+   🟩 REFRESH MODE APLIKASI (2026-12-11): pull-to-refresh browser TETAP
+   dimatikan, tapi diganti sistem refresh milik aplikasi sendiri — tombol ⟳
+   di header + indikator tarik-turun #ptr + auto-refresh saat kembali ke
+   aplikasi (lihat fungsi appRefresh() di bagian JS). */
 html{overscroll-behavior:none}
 body{min-height:100dvh;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 img{-webkit-user-drag:none}
@@ -2448,6 +2452,12 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#12a59
 .hstore{font-size:10.5px;opacity:.88;font-weight:700;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hacts{display:flex;gap:8px}
 .hbtn{width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+/* 🟩 REFRESH MODE APLIKASI (2026-12-11): gelembung indikator tarik-turun —
+   muncul di bawah header saat layar digeser ke bawah dari posisi paling atas,
+   memutar saat memuat, lalu hilang. Seperti indikator refresh aplikasi asli. */
+#ptr{position:fixed;top:calc(68px + env(safe-area-inset-top));left:50%;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:#fff;box-shadow:0 3px 14px rgba(8,58,50,.25);display:none;align-items:center;justify-content:center;z-index:45;opacity:0;pointer-events:none;transition:opacity .15s}
+#ptr .pspin{width:18px;height:18px;border:2.5px solid #dbe8e4;border-top-color:var(--t3);border-radius:50%;animation:sp 1s linear infinite}
+#ptr.on{display:flex;opacity:1}
 .hbtn svg{color:#fff}
 main{flex:1;padding:0 14px;min-height:320px}
 .hero{background:linear-gradient(180deg,#0d8a7c 0%,#0d8a7c 52%,rgba(13,138,124,0) 100%);margin:0 -14px 2px;padding:4px 14px 22px}
@@ -2765,6 +2775,7 @@ footer{padding:18px 0 92px;text-align:center;color:var(--mut);font-size:11px}
     <div class="hlogo">` + storeInitial + `</div>
     <div class="hmid"><div class="hgreet" id="greetName">Hai, Selamat Datang</div><div class="hstore" id="storeName">` + storeName + `</div></div>
     <div class="hacts">
+      <button class="hbtn" onclick="appRefresh()" aria-label="Segarkan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 8.5A8.5 8.5 0 1 0 21 12.5"/><path d="M21 3.5v5.2h-5.2"/></svg></button>
       <button class="hbtn" onclick="goTab(2)" aria-label="Info"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 13.5a7.5 7.5 0 0 1 15 0"/><rect x="3.5" y="13.5" width="4" height="6" rx="1.8"/><rect x="16.5" y="13.5" width="4" height="6" rx="1.8"/><path d="M19.5 19.5a2.5 2.5 0 0 1-2.5 2.5h-3.5"/></svg></button>
       <button class="hbtn" onclick="goTab(1)" aria-label="Transaksi"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h12V21l-3-1.8-3 1.8-3-1.8L6 21z"/><path d="M9.5 7.5h5M9.5 11h5"/></svg></button>
     </div>
@@ -2782,6 +2793,7 @@ footer{padding:18px 0 92px;text-align:center;color:var(--mut);font-size:11px}
 </div>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
+<div id="ptr"><span class="pspin"></span></div>
 <!-- 🟩 REQ-OWNER (2026-12-10): tombol melayang CS bulat (csFab) DIHAPUS TOTAL atas permintaan owner -->
 <script>
 var WK_BASE=(location.pathname.indexOf('/webkuota')===0?'/webkuota':'');
@@ -2902,6 +2914,30 @@ function ic(n,s){var x=IC[n]||IC.tag;return '<svg viewBox="0 0 24 24" fill="none
 function toast(msg,ok){var t=$('toast');t.textContent=msg;t.className='toast'+(ok?' ok':'');t.style.display='block';clearTimeout(t.__h);t.__h=setTimeout(function(){t.style.display='none'},3200)}
 function openSheet(h){$('sheet').innerHTML='<div class="grab"></div>'+h;$('modal').classList.add('open')}
 function closeSheet(){$('modal').classList.remove('open');stopPoll()}
+/* 🟩 REFRESH MODE APLIKASI (2026-12-11) — REQ-OWNER: "kenapa ga bisa di
+   refresh". PWA standalone tidak punya tombol refresh & pull-to-refresh
+   browser sengaja dimatikan, jadi aplikasi menyediakan refresh SENDIRI:
+   tombol ⟳ di header + gestur tarik-turun + auto-refresh saat kembali ke
+   aplikasi. appRefresh() memuat ulang config, profil, SALDO & katalog TANPA
+   reload halaman (soft refresh — gaya aplikasi asli). */
+var __rfBusy=false;
+function hidePtr(){var p=$('ptr');if(p){p.classList.remove('on');p.style.opacity='';p.style.transform=''}}
+function appRefresh(silent){
+  if(__rfBusy)return;
+  __rfBusy=true;
+  var p=$('ptr');if(p)p.classList.add('on');
+  var done=function(){__rfBusy=false;hidePtr();if(!silent)toast('Berhasil diperbarui',true)};
+  api('config','GET',null,function(j){
+    cfg=j.ok?j:null;
+    if(cfg)updGreet();
+    if(token){
+      api('me','GET',null,function(m){
+        if(m.ok){user=m.user;setSaldo(user.saldo);catalog=[];goTab(curTab);done()}
+        else{token='';localStorage.removeItem('wk_token');renderAuth();done()}
+      });
+    }else{renderAuth();done()}
+  });
+}
 function api(path,method,body,cb){
   var opts={method:method||'GET',headers:{'Content-Type':'application/json'}};
   if(token)opts.headers['Authorization']='Bearer '+token;
@@ -3848,6 +3884,43 @@ try{var __mainEl=document.getElementById('main');if(__mainEl&&__mainEl.animate){
         else{token='';localStorage.removeItem('wk_token');renderAuth()}
       });
     } else renderAuth();
+  });
+})();
+
+/* 🟩 REFRESH MODE APLIKASI (2026-12-11): gestur TARIK-TURUN (pull-to-refresh
+   versi aplikasi) — aktif hanya saat halaman berada di posisi paling atas &
+   tidak ada sheet terbuka. Geser ≥56px lalu lepas = refresh data. Indikator
+   gelembung #ptr mengikuti jari (efek karet 0.45x). Di desktop & PWA
+   standalone tersedia tombol ⟳ di header. Plus: saat pengguna kembali ke
+   aplikasi (pindah aplikasi / layar mati), data di-segarkan SENYAP (batas
+   30 detik) supaya saldo & status transaksi selalu segar — spt aplikasi bank. */
+(function(){
+  var sy=0,dy=0,act=false;
+  var ptr=$('ptr');
+  document.addEventListener('touchstart',function(e){
+    if(!user||__rfBusy)return;
+    if(window.scrollY>0)return;
+    if($('modal').classList.contains('open'))return;
+    if(e.touches.length!==1)return;
+    sy=e.touches[0].clientY;dy=0;act=true;
+  },{passive:true});
+  document.addEventListener('touchmove',function(e){
+    if(!act)return;
+    if(window.scrollY>0){act=false;dy=0;hidePtr();return}
+    var d=e.touches[0].clientY-sy;
+    if(d<=0){dy=0;hidePtr();return}
+    dy=Math.min(d*0.45,84);
+    if(ptr){ptr.classList.add('on');ptr.style.opacity=String(Math.min(dy/56,1));ptr.style.transform='translateY('+Math.max(dy-24,0)+'px)'}
+  },{passive:true});
+  document.addEventListener('touchend',function(){
+    if(!act)return;act=false;
+    var trig=dy>=56;
+    hidePtr();dy=0;
+    if(trig)appRefresh(false);
+  });
+  var __lastVis=0;
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible'&&user&&!__rfBusy&&Date.now()-__lastVis>30000){__lastVis=Date.now();appRefresh(true)}
   });
 })();
 </script>
