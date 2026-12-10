@@ -284,6 +284,81 @@ function drawTextRGBA(data, W, H, text, cx, topY, color, fimg, scale) {
     }
 }
 
+// 🟩 v4.1 — atlas glyph TTF (dibangun di template, huruf halus dgn
+// descender utuh; pengganti font piksel yang 'p'-nya terpotong "Rn").
+//   big   : caps 66  -> total besar (skala runtime ~0.97, mulus)
+//   small : caps 18  -> 2 baris kiri bar (pre-scale LANCZOS di build,
+//           skala runtime ~1.0 — bilinear 0.27x terbukti aliasing)
+// metrics.g[ch] = [atlasX, atlasY, w, h, adv, yOff, bearingX]
+let ATLAS = null;
+async function textAtlasOf(bgc) {
+    if (!bgc.textFont) return null;
+    const key = bgc.textFont.big.pngBase64.length + '/' +
+        bgc.textFont.small.pngBase64.length;
+    if (!ATLAS || ATLAS.key !== key) {
+        ATLAS = {
+            key,
+            big: {
+                img: await decodePng(Uint8Array.from(Buffer.from(bgc.textFont.big.pngBase64, 'base64'))),
+                m: bgc.textFont.big.metrics,
+            },
+            small: {
+                img: await decodePng(Uint8Array.from(Buffer.from(bgc.textFont.small.pngBase64, 'base64'))),
+                m: bgc.textFont.small.metrics,
+            },
+        };
+    }
+    return ATLAS;
+}
+
+function drawTextTTF(bgData, W, H, text, atlas, m, opts) {
+    const g = m.g, src = atlas.data, sw = atlas.width;
+    const k0 = opts.capPx / m.capH;
+    /* lebar & ink vertikal utk centering (yOff rel. cap-top, px atlas) */
+    let w0 = 0, minY = 0, maxY = 0;
+    for (const ch of text) {
+        const gg = g[ch] || g[' '];
+        w0 += gg[4] * k0;
+        if (gg[3] > 0) {
+            minY = Math.min(minY, gg[5]);
+            maxY = Math.max(maxY, gg[5] + gg[3]);
+        }
+    }
+    const k = (opts.maxW && w0 > opts.maxW) ? k0 * opts.maxW / w0 : k0;
+    const capTop = (opts.cy != null)
+        ? Math.round(opts.cy - (minY + maxY) / 2 * k)
+        : Math.round(opts.topY);
+    let penX = opts.cx - w0 * k / k0 / 2;
+    for (const ch of text) {
+        const gg = g[ch] || g[' '];
+        if (gg[2] > 0 && gg[3] > 0) {
+            const dx0 = penX + gg[6] * k, dy0 = capTop + gg[5] * k;
+            const dw = gg[2] * k, dh = gg[3] * k;
+            for (let py = 0; py < dh; py++) {
+                const yd = Math.round(dy0) + py;
+                if (yd < 0 || yd >= H) continue;
+                const syF = (py + 0.5) / k - 0.5 + gg[1];
+                const sy0 = Math.floor(syF), fy = syF - sy0;
+                for (let pxi = 0; pxi < dw; pxi++) {
+                    const xd = Math.round(dx0) + pxi;
+                    if (xd < 0 || xd >= W) continue;
+                    const sxF = (pxi + 0.5) / k - 0.5 + gg[0];
+                    const sx0 = Math.floor(sxF), fx = sxF - sx0;
+                    const c0 = Math.max(0, Math.min(sw - 1, sx0)), c1 = Math.min(sw - 1, sx0 + 1);
+                    const r0 = Math.max(0, Math.min(atlas.height - 1, sy0)), r1 = Math.min(atlas.height - 1, sy0 + 1);
+                    const a = ((src[(r0 * sw + c0) * 4 + 3] * (1 - fx) + src[(r0 * sw + c1) * 4 + 3] * fx) * (1 - fy) +
+                               (src[(r1 * sw + c0) * 4 + 3] * (1 - fx) + src[(r1 * sw + c1) * 4 + 3] * fx) * fy) / 255;
+                    if (a < 0.004) continue;
+                    const o = (yd * W + xd) * 4;
+                    for (let c = 0; c < 3; c++) bgData[o + c] = Math.round(255 * a + bgData[o + c] * (1 - a));
+                    bgData[o + 3] = 255;
+                }
+            }
+        }
+        penX += gg[4] * k;
+    }
+}
+
 // ---------- komposisi utama ----------
 // 🟩 2026-12-10: bgMod OPSIONAL — pemanggil bisa menyuplai template lain.
 //   Default (tanpa argumen): TokoPulsa (qris-anime-bg.js) — dipakai web
@@ -302,14 +377,29 @@ async function composeAnimePage(qrPngBytes, bgMod, info) {
     if (qr.width < 40 || qr.height < 40) throw new Error('QR terlalu kecil');
     pasteQr(bg.data, bg.width, qr, bgc.qrBox);
     if (info && (info.total || info.expiry)) {
-        const fi = await fontImage();
-        if (bgc.draw) {
-            /* 🟩 v4 (komik referensi owner): total PUTIH besar di bar
-               biru (skala adaptif, maks 2.3) + BERLAKU SAMPAI 2 baris
-               kecil di kiri bar. Zona sudah dibersihkan di template. */
-            const dt = bgc.draw.total;
+        if (bgc.draw && bgc.textFont) {
+            /* 🟩 v4.1 (komik referensi owner): total PUTIH besar di bar
+               biru — font TTF atlas (halus, descender utuh, skala
+               adaptif muat maxW) + BERLAKU SAMPAI & tanggal 2 baris kecil
+               di kiri bar. Zona sudah dibersihkan di template. */
+            const ta = await textAtlasOf(bgc);
+            const dt = bgc.draw.total, de = bgc.draw.expiry;
+            if (info.total) drawTextTTF(bg.data, bg.width, bg.height,
+                info.total, ta.big.img, ta.big.m,
+                { cx: dt.x, cy: dt.cy, maxW: dt.maxW, capPx: dt.capPx });
+            if (info.expiry) {
+                drawTextTTF(bg.data, bg.width, bg.height, 'BERLAKU SAMPAI',
+                    ta.small.img, ta.small.m,
+                    { cx: de.x, topY: de.y1, capPx: de.cap1 });
+                drawTextTTF(bg.data, bg.width, bg.height, info.expiry,
+                    ta.small.img, ta.small.m,
+                    { cx: de.x, topY: de.y2, capPx: de.cap2 });
+            }
+        } else if (bgc.draw) {
+            /* v4.0 fallback: font piksel bitmap (jika atlas tidak ada) */
+            const fi = await fontImage();
+            const dt = bgc.draw.total, de = bgc.draw.expiry;
             if (info.total) {
-                /* lebar teks diukur dari sprite font (adv ~26px/char) */
                 const txtW = (t, sc) => {
                     let w = 0;
                     for (const ch of t) {
@@ -323,7 +413,6 @@ async function composeAnimePage(qrPngBytes, bgMod, info) {
                     dt.x, Math.round(dt.y - 12 * s), [255, 255, 255], fi, s);
             }
             if (info.expiry) {
-                const de = bgc.draw.expiry;
                 drawTextRGBA(bg.data, bg.width, bg.height, 'BERLAKU SAMPAI',
                     de.x, de.y, [255, 255, 255], fi, de.scale);
                 drawTextRGBA(bg.data, bg.width, bg.height, info.expiry,
@@ -332,6 +421,7 @@ async function composeAnimePage(qrPngBytes, bgMod, info) {
         } else {
             /* 🟩 v3: geometri strip dari modul (fallback: deteksi warna utk
                template lama 1280x800) */
+            const fi = await fontImage();
             const top = (bgc.stripTop != null) ? bgc.stripTop : stripTopRow(bg.data, bg.width);
             const bottom = (bgc.stripBottom != null) ? bgc.stripBottom : bg.height;
             fillStripRows(bg.data, bg.width, bg.height, top + 5, bottom - 2);
