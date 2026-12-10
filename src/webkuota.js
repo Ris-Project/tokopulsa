@@ -123,7 +123,11 @@ module.exports = function initWebKuota(CTX) {
         try { const p = parseInt(process.env.WEBKUOTA_PORT, 10); if (p > 0) return p; } catch (e) {}
         return 50124;
     })();
-    const WK_SESSION_MS = 30 * 24 * 60 * 60 * 1000;   // sesi login 30 hari
+    // 🟩 REQ-OWNER (2026-12-11 rev.4): sesi login web PERMANEN — "jangan ada
+    //   sesi login berakhir agar tetep login" (dulu 30 hari). Diisi 10 tahun:
+    //   diperpanjang otomatis tiap token dipakai & sesi lama dimajukan massal
+    //   saat init, jadi praktis tidak pernah logout lagi (kecuali logout manual).
+    const WK_SESSION_MS = 10 * 365 * 24 * 60 * 60 * 1000;   // sesi login 10 tahun (permanen)
     const WK_TRX_TIMEOUT_MS = 60 * 1000;              // batas H2H (sama dgn bot)
     const WK_TOPUP_FEE_MIN = 250;                     // biaya admin topup (parity bot)
     const WK_TOPUP_FEE_MAX = 500;
@@ -561,6 +565,16 @@ module.exports = function initWebKuota(CTX) {
             if (globalThis.__WK_KUOTA_LIMIT) {
                 console.log(__WK_TAG, 'Init web SELESAI (mode darurat kuota: write init dilewati — jalur baca tetap hidup).');
             } else {
+                // 🟩 REQ-OWNER (2026-12-11 rev.4): migrasi sesi PERMANEN sekali-
+                //   selamanya — semua sesi lama (TTL 30 hari, termasuk yang
+                //   sudah kedaluwarsa tapi belum terhapus cleanup) dimajukan ke
+                //   created_at + 10 tahun supaya user lama juga tidak pernah
+                //   logout. Idempoten: setelah jalan pertama kali 0 baris cocok
+                //   → tanpa rows_written DO.
+                try {
+                    const __mig = await dbRun(`UPDATE web_sessions SET expires_at = created_at + ${WK_SESSION_MS} WHERE expires_at < created_at + ${WK_SESSION_MS}`);
+                    if (__mig && __mig.changes) console.log(__WK_TAG, 'Migrasi sesi permanen:', __mig.changes, 'sesi dimajukan ke 10 tahun.');
+                } catch (eMig) { __warnKuota(eMig, 'migrasi sesi permanen'); }
                 console.log(__WK_TAG, 'Tabel web_users / web_sessions / web_orders siap.');
             }
         })().catch(e => {
@@ -610,14 +624,21 @@ module.exports = function initWebKuota(CTX) {
         await dbRun(`INSERT INTO web_sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`, [token, userId, now, now + WK_SESSION_MS]);
         return token;
     }
+    // 🟩 REQ-OWNER (2026-12-11 rev.4): TIDAK ADA SESI BERAKHIR — token valid
+    //   selama barisnya masih ada di DB (user tetep login). Dulu: kedaluwarsa
+    //   → token DIHAPUS + user ditolak. Kini: sisa masa < 30 hari otomatis
+    //   dimajukan ke +10 tahun (fire-and-forget, hemat rows_written DO).
+    //   Sesi lama 30-hari & yang sempat kedaluwarsa dimajukan massal saat
+    //   init (migrasi di ensureInit). Logout manual tetap menghapus token.
+    const WK_SESSION_RENEW_MS = 30 * 24 * 60 * 60 * 1000;   // perpanjang bila sisa < 30 hari
     async function getUserByToken(token) {
         if (!token) return null;
         const row = await dbGet(`SELECT s.token, s.expires_at, u.id, u.phone, u.name, u.saldo, u.is_blocked, u.created_at
             FROM web_sessions s JOIN web_users u ON u.id = s.user_id WHERE s.token = ?`, [String(token)]);
         if (!row) return null;
-        if (!row.expires_at || row.expires_at < Date.now()) {
-            try { await dbRun(`DELETE FROM web_sessions WHERE token = ?`, [String(token)]); } catch (e) {}
-            return null;
+        // perpanjang otomatis: sisa < 30 hari (termasuk sesi lama) → +10 tahun
+        if (!row.expires_at || row.expires_at < Date.now() + WK_SESSION_RENEW_MS) {
+            try { await dbRun(`UPDATE web_sessions SET expires_at = ? WHERE token = ?`, [Date.now() + WK_SESSION_MS, String(token)]); } catch (eR) {}
         }
         if (row.is_blocked) return { blocked: true };
         return row;
