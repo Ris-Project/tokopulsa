@@ -3570,7 +3570,7 @@ function renderInfo(){
      browser, tanpa file APK. Android (Chrome): dialog install bawaan muncul
      saat tombol ditekan; iPhone/Safari: panduan "Tambahkan ke Layar Utama".
      Logika di updInstCard() & installApp() (lihat blok JS INSTALL APP). */
-  h+='<div class="card" id="instCard"><h2>📱 Aplikasi '+esc((cfg&&cfg.store)||'Toko')+'</h2><p class="mut">Pasang aplikasi toko di layar utama HP — buka lebih cepat, tampil penuh seperti aplikasi asli (tanpa address bar browser).</p><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);display:none" onclick="installApp()">📲 Install App</button><p class="mut" id="instHint" style="margin-top:8px;font-size:11px">Menyiapkan tombol install...</p></div>';
+  h+='<div class="card" id="instCard"><h2>📱 Aplikasi '+esc((cfg&&cfg.store)||'Toko')+'</h2><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);display:none" onclick="installApp()">📲 Install App</button><p class="mut" id="instHint" style="margin-top:8px;font-size:11px">Menyiapkan tombol install...</p></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
