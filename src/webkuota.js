@@ -3159,8 +3159,12 @@ function renderHome(){
      SEKALI (kemunculan pertama), tanpa judul per kategori. Klik tile = buka
      kategori utama operator tsb (openCat ci,oi) — pindah kategori tetap mudah
      lewat chip di halaman Toko & baris quick-action di atas. */
-  var seenOp={};
-  var tS='';
+  /* 🟩 REVISI 3.1 (v9.94) — REQ-OWNER (2026-12-11): "yang di halamannya kuota,
+     jangan pulsa". Tile operator telko di Beranda kini MEMBUKA HALAMAN KUOTA
+     (bukan Pulsa) untuk operator yang tersedia di kategori kuota — bisnis
+     utama toko. Operator yang tidak ada di kuota tetap membuka kategori
+     kemunculan pertamanya (e-Wallet, PLN, game, masa aktif, dst). */
+  var seenOp={}, tileData=[];
   for(var s0=0;s0<OC.length;s0++){
     var catS=OC[s0];if(!catS)continue;
     var opsS=catS.operators||[];
@@ -3170,11 +3174,29 @@ function renderHome(){
       var nmK=String(opS.name||'').toUpperCase().replace(/\s+/g,' ').trim();
       if(!nmK||seenOp[nmK])continue; /* duplikat lintas kategori -> sekali saja */
       seenOp[nmK]=1;
-      var brS=opBrand(opS.name);
-      /* logo ASLI operator; fallback badge utk operator tak dikenal */
-      var opSIc=brS.img?'<img class="opimg" src="'+brS.img+'" alt="'+esc(opS.name)+'">':'<span class="btx" style="background:'+brS.bg+';color:'+brS.fg+'">'+esc(brS.tx)+'</span>';
-      tS+='<div class="tile" onclick="openCat('+s0+','+s1+')"><div class="tb'+(brS.img?' optb':'')+'">'+opSIc+'</div><div class="tl">'+esc(String(opS.name||''))+'</div></div>';
+      tileData.push({nm:nmK, name:String(opS.name||''), ci:s0, oi:s1});
     }
+  }
+  /* 🟩 REVISI 3.1: override target klik -> KUOTA utk operator yg tersedia di
+     kategori kuota (posisi tile di grid tetap — hanya tujuan klik yg berubah). */
+  for(var k0=0;k0<OC.length;k0++){
+    if(!OC[k0]||OC[k0].category!=='kuota')continue;
+    var opsK=OC[k0].operators||[];
+    for(var k1=0;k1<opsK.length;k1++){
+      var nmQ=String(opsK[k1].name||'').toUpperCase().replace(/\s+/g,' ').trim();
+      if(!nmQ)continue;
+      for(var t0=0;t0<tileData.length;t0++){
+        if(tileData[t0].nm===nmQ){tileData[t0].ci=k0;tileData[t0].oi=k1;break}
+      }
+    }
+  }
+  var tS='';
+  for(var t1=0;t1<tileData.length;t1++){
+    var td=tileData[t1];
+    var brT=opBrand(td.name);
+    /* logo ASLI operator; fallback badge utk operator tak dikenal */
+    var opTIc=brT.img?'<img class="opimg" src="'+brT.img+'" alt="'+esc(td.name)+'">':'<span class="btx" style="background:'+brT.bg+';color:'+brT.fg+'">'+esc(brT.tx)+'</span>';
+    tS+='<div class="tile" onclick="openCat('+td.ci+','+td.oi+')"><div class="tb'+(brT.img?' optb':'')+'">'+opTIc+'</div><div class="tl">'+esc(td.name)+'</div></div>';
   }
   if(tS)h+='<div class="sect"><h2>Semua Layanan</h2><span class="pill">'+(cfg&&cfg.promo&&cfg.promo.enabled?'PROMO AKTIF':'TERLARIS')+'</span></div><div class="grid">'+tS+'</div>';
   /* 🟩 REQ-OWNER (2026-12-04): grid Kemitraan (LAYANAN) DIHAPUS dari Beranda
