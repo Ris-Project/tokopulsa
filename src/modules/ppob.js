@@ -4110,6 +4110,22 @@ async function rkRouteMenu(ctx, txt) {
         //   selama user masih di layar rk_admin — akar keluhan tombol mati)
     }
     // ==========================================================
+    // 🟩 FIX-APK-PUBLIK (v9.88): tombol MENU UTAMA wajib publik.
+    //   '📱 Download APK' & '🧑‍💻 Chat Admin' tampil di menu utama SEMUA
+    //   user (menuppob.js) dan versi inline-nya memang publik (terdaftar
+    //   di __PPOB_EXACT). Tapi teks reply-keyboard-nya ikut terdaftar di
+    //   peta RK_CBDATA (peta tombol panel admin) → router di bawah
+    //   me-gate-nya dgn isAdmin → user biasa selalu dapat
+    //   "🚫 Akses ditolak — tombol ini khusus admin" saat mau download
+    //   APK. Rutekan tombol publik ini langsung SEBELUM gate admin —
+    //   perilaku identik dgn menekan tombol inline yang sama.
+    // ==========================================================
+    const __pubTextCb = RK_CBDATA[txt];
+    if (__pubTextCb && (__pubTextCb === 'apk_download' || __pubTextCb === 'chat_admin')) {
+        await rkSynthCb(ctx, __pubTextCb);
+        return true;
+    }
+    // ==========================================================
     // 🟩 [v9.82 FIX-TOMBOL-MATI #3] PANEL ADMIN JALAN WALAU STATE HILANG
     // ==========================================================
     // Dulu: tombol admin (mis. "💸 Kelola Saldo User") HANYA diproses saat
