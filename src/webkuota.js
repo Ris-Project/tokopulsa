@@ -3259,8 +3259,11 @@ function renderOrderSheet(o){
   if(waiting&&o.qris_image){
     var left=o.expires_at?Math.max(0,o.expires_at-Date.now()):0;
     var mm=Math.floor(left/60000),ss=Math.floor((left%60000)/1000);
+    /* 🟩 REQ-OWNER (2026-12-10): nama file download QRIS SESUAI REF — contoh
+       "WK-000087.png" (sama dgn kolom Ref di sheet). Fallback pola WK-<id>
+       bila ref kosong (data lama). */
     h+='<div class="qrbox"><img src="'+API+'qris-image/'+o.id+'.png?token='+encodeURIComponent(token)+'" alt="QRIS">'+
-       '<a class="btn ghost" style="text-decoration:none;background:#e9f5f0" download="QRIS-WK-'+String(o.id).padStart(6,'0')+'.png" href="'+API+'qris-image/'+o.id+'.png?token='+encodeURIComponent(token)+'">⬇ Download QRIS</a>'+
+       '<a class="btn ghost" style="text-decoration:none;background:#e9f5f0" download="'+esc(o.ref||('WK-'+String(o.id).padStart(6,'0')))+'.png" href="'+API+'qris-image/'+o.id+'.png?token='+encodeURIComponent(token)+'">⬇ Download QRIS</a>'+
        '<div class="mut mt8">Scan pakai aplikasi bank / e-wallet apa pun</div><div class="countdown">'+(mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss+'</div></div>';
     h+='<div class="mut center">Halaman ini otomatis memeriksa pembayaran setiap 4 detik.<br>Bayar <b>tepat</b> sesuai total di atas — jumlah yang diminta aplikasi saat scan = total ini.</div>';
     h+='<button class="btn ghost" onclick="cancelOrder('+o.id+')">Batalkan Pesanan</button>';
