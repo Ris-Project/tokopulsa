@@ -3366,8 +3366,8 @@ function csWaktuLengkap(){
   }catch(e){ return ''; }
 }
 function csWaLink(){
-  var t='halo admin cs tokopulsa 👋\n'
-       +'saya ingin bertanya, apakah admin sedang online?\n\n'
+  var t='halo admin cs tokopulsa 👋\\n'
+       +'saya ingin bertanya, apakah admin sedang online?\\n\\n'
        +'🕒 '+csWaktuLengkap();
   return 'https://wa.me/6287745148443?text='+encodeURIComponent(t);
 }
