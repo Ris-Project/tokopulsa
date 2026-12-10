@@ -2416,9 +2416,13 @@ main{flex:1;padding:0 14px;min-height:320px}
 .sdiv .sdl{font-size:13.5px;font-weight:800;white-space:nowrap}
 .sdiv .sdn{background:var(--t3);color:#fff;font-size:9.5px;font-weight:800;min-width:20px;padding:2.5px 7px;border-radius:99px;text-align:center;letter-spacing:.3px}
 .sdiv .sdline{flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--line) 0%,var(--line) 55%,transparent 100%);min-width:26px}
-/* 🟩 REVISI 3.2 (v9.95) — REQ-OWNER: "perbaris 5 jangan 4" — grid makin kompak. */
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px 5px;padding:2px 0 6px;justify-items:center}
-.tile{display:flex;flex-direction:column;align-items:center;cursor:pointer;min-width:0}
+/* 🟩 REVISI 3.2 (v9.95) — REQ-OWNER: "perbaris 5 jangan 4" — grid makin kompak.
+   🟩 REVISI 3.4 (v9.97) — REQ-OWNER (2026-12-11): "grid perbaris 4 jangan 5,
+   rapih tanpa slot kosong". Grid → FLEX wrap rata TENGAH: tepat 4 tile per
+   baris (lebar tile = (100% - 3 gap kolom)/4); baris terakhir yang tidak
+   penuh otomatis di-center, jadi tidak ada ruang kosong menyolok di kanan. */
+.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 5px;padding:2px 0 6px}
+.tile{width:calc((100% - 15px)/4);display:flex;flex-direction:column;align-items:center;cursor:pointer;min-width:0}
 .tile:active{transform:scale(.96)}
 .tb{width:58px;height:58px;border-radius:18px;background:linear-gradient(140deg,var(--tile-a,#e9f5ee),var(--tile-b,#d0ebdc));display:flex;align-items:center;justify-content:center;color:var(--tile-fg,var(--t3));box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 3px 8px rgba(13,110,100,.12)}
 .btx{min-width:32px;height:26px;padding:0 6px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;letter-spacing:.3px}
