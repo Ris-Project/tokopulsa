@@ -2901,19 +2901,27 @@ function appRefresh(silent){
   });
 }
 /* 🟩 INSTALL APP (2026-12-11) — REQ-OWNER: tombol "Install App" di tab Info
-   menggantikan Download APK yang dihapus. KARTU TANPA TEKS APA PUN — hanya
-   tombol hijau (REQ-OWNER: "jangan ditampilkan kata-kata ini", revision 2 —
-   semua <p> deskripsi & panduan dihapus total). Chrome/Android: dialog
-   install bawaan browser saat tombol ditekan. Bila aplikasi sudah terpasang
-   (mode standalone) SELURUH KARTU disembunyikan (bukan teks ✅). */
+   menggantikan Download APK yang dihapus. Kartu TANPA deskripsi/panduan
+   (REQ-OWNER: "jangan ditampilkan kata-kata ini") — hanya tombol hijau.
+   Chrome/Android: dialog install bawaan browser saat tombol ditekan.
+   rev.3 (REQ-OWNER): bila aplikasi SUDAH TERPASANG (mode standalone) tombol
+   berganti otomatis jadi status "✅ Aplikasi sudah terpasang" (teks hijau di
+   dalam kartu yang sama — kartu tidak disembunyikan lagi). */
 var __instPrompt=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard()});
 window.addEventListener('appinstalled',function(){__instPrompt=null;updInstCard()});
 function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
 function updInstCard(){
-  var card=$('instCard'),btn=$('instBtn');if(!btn)return;
-  if(isStandalone()){if(card)card.style.display='none';btn.style.display='none';return}
-  btn.style.display='';if(card)card.style.display='';
+  var card=$('instCard'),btn=$('instBtn'),st=$('instStatus');if(!card||!btn)return;
+  if(isStandalone()){
+    btn.style.display='none';
+    if(st)st.style.display='';
+    card.style.display='';
+    return;
+  }
+  if(st)st.style.display='none';
+  btn.style.display='';
+  card.style.display='';
 }
 function installApp(){
   if(!__instPrompt){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama');return}
@@ -3562,11 +3570,11 @@ function renderInfo(){
      (info baru otomatis menggantikan info lama). Kartu "Produk Gangguan"
      DIHAPUS — semua produk normal & bisa dibeli. */
   h+='<div id="infoFeed" class="card"><div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="spin"></span><span class="mut">Memuat informasi...</span></div></div>';
-  /* 🟩 REQ-OWNER (2026-12-11 rev.2): kartu INSTALL APP TANPA TEKS — hanya
-     tombol "📲 Install App" (tanpa judul, tanpa <p> deskripsi, tanpa panduan).
-     Bila sudah terpasang (standalone) seluruh kartu disembunyikan oleh
-     updInstCard(). Logika di blok JS INSTALL APP. */
-  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install App</button></div>';
+  /* 🟩 REQ-OWNER (2026-12-11 rev.3): kartu INSTALL APP tanpa deskripsi/panduan
+     — hanya tombol "📲 Install App". Bila sudah terpasang (standalone) tombol
+     berganti jadi status "✅ Aplikasi sudah terpasang" (#instStatus, awalnya
+     display:none — dikendalikan updInstCard()). Logika di blok JS INSTALL APP. */
+  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install App</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
