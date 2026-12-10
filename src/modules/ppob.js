@@ -116,6 +116,40 @@ async function rkSend(ctx, text, rows, extra = {}) {
     return await ctxReplyWithBanner(ctx, text, { reply_markup: rkMarkup(rows), ...extra });
 }
 
+// ==========================================================
+// 🟩 REQ-OWNER (2026-12-11): 40 OPERATOR GAME DIHAPUS PERMANEN dari BOT & WEB
+// ==========================================================
+// Seluruh operator dalam daftar blokir ini (beserta SELURUH produknya) dihapus
+// tiap boot (idempoten, murah) — pola sama dgn cleanup FLAZZ BCA di bawah.
+// Sinkronisasi produk provider (manual maupun otomatis) diblokir menambahkan
+// operator/produk ini kembali (filter HAPUS_OP_HIT di syncProdukDariProvider).
+// Toko web menyaring katalognya sendiri di webkuota.js (jalur normal + fallback).
+const HAPUS_OPERATOR_BLOKIR = [
+    'ARENA BREAKOUT', 'ARENA OF VALOR', 'BELANGGANAN VCR VIDIO', 'BERLANGGANAN VCR VIDIO',
+    'BERLANGGANAN GENFLIX', 'BERLANGGANAN VCR WETV', 'BERLANGGANAN VCR WIFI ID', 'BLOOD STRIKE',
+    'CEK PRODUK DIGITAL H2H', 'DELTA FORCE', 'DIAMOND SPEED DRIFTER', 'DOKU',
+    'FC MOBILE', 'FREE FIRE MEMBERSHIP', 'GAME MOBILE PUBG', 'GAME MOBILE PUBG GLOBAL',
+    'GAME VCR GARENA', 'GAME VCR GEMSCHOOL', 'GAME VCR POINT BLANK', 'GAME VCR PUBG',
+    'GAME VCR RAZER GOLD', 'GAME VCR ROBLOX', 'GAME VCR STEAM', 'GAME VCR UNIPIN',
+    'GOOGLE PLAY ID', 'HONOR OF KINGS', 'INDRIVER', 'LIFE AFTER CREDIT',
+    'LOKAPALA', 'MAGIC CHESS GO GO', 'MAXIM DRIVER', 'PAKET TELKOMSEL OMNI',
+    'PEMBELIAN EDC MINI ATM', 'POINT BLANK ZEPETTO', 'PUBG NEW STATE', 'SHOPEE DRIVER',
+    'TELKOMSEL COMBO SAKTI OMNI', 'TOP UP MAXIM CUSTOMER', 'VOUCHER BELANJA INDOMARET',
+    'WEREWOLF', 'ZEPETO',
+];
+const __normOpBlokir = (s) => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+const HAPUS_OPERATOR_SET = new Set(HAPUS_OPERATOR_BLOKIR.map(__normOpBlokir));
+// Cek nama operator dgn normalisasi mirip merge anti-operator-kembar sync v9.47
+// ("TOP UP SALDO X" / "TPG X" dianggap sama dgn "X") supaya varian penamaan dari
+// provider tidak bisa lolos dan menciptakan operator baru yang serupa.
+function HAPUS_OP_HIT(name) {
+    const n = __normOpBlokir(name);
+    if (!n) return false;
+    if (HAPUS_OPERATOR_SET.has(n)) return true;
+    const m = n.replace(/^TOP UP SALDO\s+/g, '').replace(/^TPG\s+/g, '').trim();
+    return m !== n && HAPUS_OPERATOR_SET.has(m);
+}
+
 // [SPLIT v4.0] 🧭 SUB-MODUL MENU PPOB -> modules/menuppob.js
 // Dipisah VERBATIM dari ppob.js. Dependensi di-inject lewat objek D.
 // 🟩 [v9.82] UPTIME BOT — info uptime utk menu utama & panel admin.
@@ -524,6 +558,27 @@ async function initDatabase() {
         __flProd += (rDelName && rDelName.changes) || 0;
         if (__flOps.length || __flProd) console.log(`🧹 [CLEANUP] FLAZZ BCA dihapus dari bot: ${__flOps.length} operator, ${__flProd} produk`);
     } catch (eFl) { console.warn('⚠️ [CLEANUP] FLAZZ gagal (dilewati, tidak berbahaya):', (eFl && eFl.message) || eFl); }
+
+    /* 🟩 REQ-OWNER (2026-12-11): 40 OPERATOR GAME DIHAPUS dari BOT & WEB —
+       daftar lengkap di HAPUS_OPERATOR_BLOKIR (ARENA BREAKOUT, ARENA OF VALOR,
+       BLOOD STRIKE, DELTA FORCE, DOKU, FC MOBILE, seluruh GAME VCR *, GOOGLE
+       PLAY ID, HONOR OF KINGS, INDRIVER, WEREWOLF, ZEPETO, dll). Sapu bersih
+       BERJALAN TIAP BOOT (murah & idempoten): semua operator di daftar blokir
+       dihapus BESERTA seluruh produknya. Sinkronisasi harga provider diblokir
+       menambahkannya kembali (filter HAPUS_OP_HIT di syncProdukDariProvider) —
+       kebal sync manual maupun otomatis. Toko web juga difilter di webkuota.js. */
+    try {
+        const __hxOps = await dbAll(`SELECT id, name FROM operators`);
+        let __hxDel = 0, __hxProd = 0;
+        for (const hop of __hxOps) {
+            if (!HAPUS_OP_HIT(hop.name)) continue;
+            const rDel = await dbRun(`DELETE FROM products WHERE operator_id = ?`, [hop.id]);
+            __hxProd += (rDel && rDel.changes) || 0;
+            await dbRun(`DELETE FROM operators WHERE id = ?`, [hop.id]);
+            __hxDel++;
+        }
+        if (__hxDel || __hxProd) console.log(`🧹 [CLEANUP] ${__hxDel} operator game blokir dihapus dari bot (beserta ${__hxProd} produk)`);
+    } catch (eHx) { console.warn('⚠️ [CLEANUP] blokir operator game gagal (dilewati, tidak berbahaya):', (eHx && eHx.message) || eHx); }
 
     const rMinTopup = await dbGet(`SELECT key FROM bot_settings WHERE key = 'reseller_min_topup'`);
     if (!rMinTopup) await dbRun(`INSERT INTO bot_settings (key, value, type) VALUES ('reseller_min_topup', '60000', 'int')`);
@@ -1288,7 +1343,7 @@ async function __opKategoriCleanup(internal) {
 
 // SYNC UTAMA — ambil daftar harga & upsert produk (tanpa tanda gangguan).
 async function syncProdukDariProvider(manual) {
-    const rep = { ok: false, fetched: 0, added: 0, updated: 0, skippedKat: 0, perKategori: {}, skippedList: {}, dupSkip: 0, dupDel: 0, dupHide: 0, opMerged: 0, opDeleted: 0, skippedFlazz: 0, error: '', durasiMs: 0 };
+    const rep = { ok: false, fetched: 0, added: 0, updated: 0, skippedKat: 0, perKategori: {}, skippedList: {}, dupSkip: 0, dupDel: 0, dupHide: 0, opMerged: 0, opDeleted: 0, skippedFlazz: 0, skippedBlokir: 0, error: '', durasiMs: 0 };
     const t0 = Date.now();
     if (__hargaSyncBusy) { rep.error = 'Sync sedang berjalan, tunggu sebentar.'; return rep; }
     __hargaSyncBusy = true;
@@ -1369,6 +1424,10 @@ async function syncProdukDariProvider(manual) {
                FLAZZ dari provider TIDAK PERNAH dibuat lagi (kebal sync manual/
                otomatis/berulang). Toko web sudah difilter di webkuota.js. */
             if (/flazz/i.test(nama) || /flazz/i.test(String((mapped && mapped.operator) || ''))) { rep.skippedFlazz++; continue; }
+            /* 🟩 REQ-OWNER (2026-12-11): 40 operator game diblokir — baris provider
+               dengan operator di daftar blokir TIDAK PERNAH dibuat lagi (kebal
+               sync manual/otomatis/berulang). Toko web juga difilter di webkuota.js. */
+            if (HAPUS_OP_HIT(String((mapped && mapped.operator) || ''))) { rep.skippedBlokir++; continue; }
             if (!code || cost <= 0) continue;
             const st = String(row.status || '1').trim();
             const ada = !!existing[code];
@@ -1413,6 +1472,7 @@ async function syncProdukDariProvider(manual) {
         rep.durasiMs = Date.now() - t0;
         console.log(`✅ [SYNC-HARGA] ${rep.fetched} baris diambil: +${rep.added} baru, ${rep.updated} update (${Math.round(rep.durasiMs / 100) / 10}s)`);
         if (rep.skippedFlazz) console.log(`🚫 [SYNC-HARGA] ${rep.skippedFlazz} baris FLAZZ dilewati (dihapus dari katalog)`);
+        if (rep.skippedBlokir) console.log(`🚫 [SYNC-HARGA] ${rep.skippedBlokir} baris operator game blokir dilewati (dihapus dari katalog)`);
     } catch (e) {
         rep.error = (e && e.message) || String(e);
         console.warn('⚠️ [SYNC-HARGA] gagal:', rep.error);
@@ -1470,7 +1530,7 @@ async function showHargaSyncReport(ctx, rep) {
     let text = rep.ok
         ? `✅ <b>SYNC PRODUK PROVIDER SELESAI</b>\n\n`
         : `⚠️ <b>SYNC PRODUK PROVIDER</b>\n\n📝 <i>${escapeHtml(String(rep.error || '-'))}</i>\n\n`;
-    text += `📥 Baris diambil: <b>${rep.fetched || 0}</b>\n➕ Produk baru: <b>${rep.added || 0}</b>\n🔁 Update harga/nama: <b>${rep.updated || 0}</b>\n🧹 Duplikat dibersihkan: <b>${(rep.dupDel || 0) + (rep.dupHide || 0)}</b> — baris dobel dilewati: <b>${rep.dupSkip || 0}</b>\n🔧 Operator dirapikan: <b>${(rep.opMerged || 0)}</b> digabung, <b>${(rep.opDeleted || 0)}</b> kosong dihapus\n⏭️ Baris di luar kategori aktif: <b>${rep.skippedKat || 0}</b>\n`;
+    text += `📥 Baris diambil: <b>${rep.fetched || 0}</b>\n➕ Produk baru: <b>${rep.added || 0}</b>\n🔁 Update harga/nama: <b>${rep.updated || 0}</b>\n🧹 Duplikat dibersihkan: <b>${(rep.dupDel || 0) + (rep.dupHide || 0)}</b> — baris dobel dilewati: <b>${rep.dupSkip || 0}</b>\n🔧 Operator dirapikan: <b>${(rep.opMerged || 0)}</b> digabung, <b>${(rep.opDeleted || 0)}</b> kosong dihapus\n⏭️ Baris di luar kategori aktif: <b>${rep.skippedKat || 0}</b>\n🚫 Baris operator game blokir: <b>${rep.skippedBlokir || 0}</b>\n`;
     const katTxt = Object.entries(rep.perKategori || {}).map(([k, v]) => `├ ${k}: <b>${v}</b>`).join('\n');
     if (katTxt) text += `\n📦 <b>Produk diproses per kategori:</b>\n${katTxt}\n`;
     const cfg = await __hargaSyncSettings();

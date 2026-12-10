@@ -53,6 +53,36 @@ module.exports = function initWebKuota(CTX) {
     const __dirname = CTX.__dirname || (typeof globalThis.__dirname !== 'undefined' ? globalThis.__dirname : '/');
     const __WK_TAG = '[WEBKUOTA]';
 
+    // 🟩 REQ-OWNER (2026-12-11): 40 OPERATOR GAME DIHAPUS dari WEB & BOT —
+    //   katalog web menyaring operator di daftar blokir ini (EXACT, case-
+    //   insensitive, spasi dinormalisasi) di 2 jalur: getCatalog() (DB utama)
+    //   dan __katalogDariBaris() (mode darurat snapshot/seed). DB-nya sendiri
+    //   dibersihkan tiap boot oleh modules/ppob.js (cleanup HAPUS_OPERATOR_
+    //   BLOKIR) + sync provider diblokir (filter HAPUS_OP_HIT) — pola sama
+    //   dgn FLAZZ BCA. Varian ejaan "BERLANGGANAN VCR VIDIO" ikut diblokir.
+    const HAPUS_OPERATOR_BLOKIR_WEB = [
+        'ARENA BREAKOUT', 'ARENA OF VALOR', 'BELANGGANAN VCR VIDIO', 'BERLANGGANAN VCR VIDIO',
+        'BERLANGGANAN GENFLIX', 'BERLANGGANAN VCR WETV', 'BERLANGGANAN VCR WIFI ID', 'BLOOD STRIKE',
+        'CEK PRODUK DIGITAL H2H', 'DELTA FORCE', 'DIAMOND SPEED DRIFTER', 'DOKU',
+        'FC MOBILE', 'FREE FIRE MEMBERSHIP', 'GAME MOBILE PUBG', 'GAME MOBILE PUBG GLOBAL',
+        'GAME VCR GARENA', 'GAME VCR GEMSCHOOL', 'GAME VCR POINT BLANK', 'GAME VCR PUBG',
+        'GAME VCR RAZER GOLD', 'GAME VCR ROBLOX', 'GAME VCR STEAM', 'GAME VCR UNIPIN',
+        'GOOGLE PLAY ID', 'HONOR OF KINGS', 'INDRIVER', 'LIFE AFTER CREDIT',
+        'LOKAPALA', 'MAGIC CHESS GO GO', 'MAXIM DRIVER', 'PAKET TELKOMSEL OMNI',
+        'PEMBELIAN EDC MINI ATM', 'POINT BLANK ZEPETTO', 'PUBG NEW STATE', 'SHOPEE DRIVER',
+        'TELKOMSEL COMBO SAKTI OMNI', 'TOP UP MAXIM CUSTOMER', 'VOUCHER BELANJA INDOMARET',
+        'WEREWOLF', 'ZEPETO',
+    ];
+    const __normOpBlokirWeb = (s) => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+    const HAPUS_OPERATOR_SET_WEB = new Set(HAPUS_OPERATOR_BLOKIR_WEB.map(__normOpBlokirWeb));
+    function HAPUS_OP_HIT_WEB(name) {
+        const n = __normOpBlokirWeb(name);
+        if (!n) return false;
+        if (HAPUS_OPERATOR_SET_WEB.has(n)) return true;
+        const m = n.replace(/^TOP UP SALDO\s+/g, '').replace(/^TPG\s+/g, '').trim();
+        return m !== n && HAPUS_OPERATOR_SET_WEB.has(m);
+    }
+
     // 🟩 REQ-OWNER (2026-12-03 v4.2): fitur CHANNEL TELEGRAM di tab Info (v4.1)
     //   DIHAPUS seluruhnya atas permintaan owner — tampilannya tidak sesuai
     //   foto. Helper fetch/parser preview t.me & rute /api/tginfo dihapus.
@@ -290,6 +320,8 @@ module.exports = function initWebKuota(CTX) {
         const out = {};
         for (const p of rows) {
             if (__reFlazz.test(String(p.operator_name || '')) || __reFlazz.test(String(p.name || ''))) continue;
+            // 🟩 REQ-OWNER (2026-12-11): 40 operator game blokir — juga difilter di jalur darurat
+            if (HAPUS_OP_HIT_WEB(p.operator_name)) continue;
             const hInfo = await hitungHargaWeb(p.cost, p.category);
             const field = destFieldInfo(p.category, p.operator_name, p.name);
             const cat = p.category || 'lainnya';
@@ -773,7 +805,12 @@ module.exports = function initWebKuota(CTX) {
            tersinkron otomatis dari operator — kalau sinkronisasi menambahkan
            FLAZZ lagi, filter ini tetap menyembunyikannya dari web. */
         const __reFlazz = /flazz/i;
-        const prodsOk = products.filter(p => !__reFlazz.test(String(p.operator_name || '')) && !__reFlazz.test(String(p.name || '')));
+        // 🟩 REQ-OWNER (2026-12-11): 40 operator game DIHAPUS dari web —
+        //   disaring di lapisan katalog (bukan sekadar di database) karena
+        //   produk tersinkron otomatis dari provider — kalau sinkronisasi
+        //   menambahkannya lagi, filter ini tetap menyembunyikannya dari web.
+        //   (pola sama dgn filter FLAZZ BCA di bawah)
+        const prodsOk = products.filter(p => !__reFlazz.test(String(p.operator_name || '')) && !__reFlazz.test(String(p.name || '')) && !HAPUS_OP_HIT_WEB(p.operator_name));
         const out = {};
         for (const p of prodsOk) {
             const hInfo = await hitungHargaWeb(p.cost, p.category);
