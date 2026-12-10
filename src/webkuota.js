@@ -1930,17 +1930,21 @@ module.exports = function initWebKuota(CTX) {
             // ---------- PWA-APP MODE (🟩 REQ-OWNER 2026-12-11) ----------
             // Aset PWA: manifest + service worker + ikon aplikasi. Membuat web
             // bisa di-install ke homescreen & dibuka TANPA address bar
-            // (standalone) — terasa seperti aplikasi asli. Nama toko di
-            // manifest ikut override DB (nama_store), tema warna default teal.
+            // (standalone) — terasa seperti aplikasi asli. Nama & warna tema
+            // manifest ikut override DB (nama_store + tema aktif via temaweb).
             if (method === 'GET' && (pathname === '/manifest.webmanifest' || pathname === '/manifest.json')) {
-                let __nm = 'TOKOPULSA';
-                try { const __cMn = await getWebConfig(); if (__cMn && __cMn.store) __nm = (String(__cMn.store).split(/\s+[Xx\u00d7]\s+/)[0].trim() || __nm); } catch (eMn) {}
+                let __nm = 'TOKOPULSA', __tcol = '#0d8a7c';
+                try {
+                    const __cMn = await getWebConfig();
+                    if (__cMn && __cMn.store) __nm = (String(__cMn.store).split(/\s+[Xx\u00d7]\s+/)[0].trim() || __nm);
+                    if (__cMn && __cMn.tema) __tcol = TEMAWEB.metaColorOf(String(__cMn.tema)) || __tcol;
+                } catch (eMn) {}
                 const __man = {
                     name: __nm + ' - Beli Pulsa, Kuota & PPOB',
                     short_name: __nm,
                     description: 'Beli pulsa, kuota, e-wallet, PLN & top up game langsung dari web.',
                     start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait',
-                    background_color: '#f1f4f5', theme_color: '#0d8a7c',
+                    background_color: '#f1f4f5', theme_color: __tcol,
                     icons: [
                         { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
                         { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
@@ -1951,7 +1955,7 @@ module.exports = function initWebKuota(CTX) {
             if (method === 'GET' && pathname === '/sw.js') {
                 return new Response(__SW_SRC, { headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' } });
             }
-            const __icoB64 = __ICO[pathname.slice(1)];
+            const __icoB64 = __ICO[pathname];
             if (method === 'GET' && __icoB64) {
                 const __bytes = Uint8Array.from(atob(__icoB64), function (c) { return c.charCodeAt(0); });
                 return new Response(__bytes, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' } });

@@ -178,7 +178,10 @@ class BotDO {
       //   🟩 REQ-APK v3.1.1: "/apk" + "/download-apk" = unduh APK Tokopulsa.
       //     TANPA ini request /apk jatuh ke fallback "unknown do route" ->
       //     browser menyimpan JSON sbg "apk.json" (bukan file APK).
-      if (url.pathname === '/' || url.pathname.startsWith('/api/') || url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname === '/webkuota' || url.pathname.startsWith('/webkuota/')) {
+      //   🟩 PWA-APP MODE (2026-12-11): manifest + service worker + ikon app
+      //     juga diteruskan ke webkuota — TANPA ini aset PWA jatuh ke fallback
+      //     JSON dan web tidak bisa di-install ke homescreen.
+      if (url.pathname === '/' || url.pathname.startsWith('/api/') || url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname === '/webkuota' || url.pathname.startsWith('/webkuota/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/manifest.json' || url.pathname === '/sw.js' || url.pathname === '/icon-192.png' || url.pathname === '/icon-512.png' || url.pathname === '/apple-touch-icon.png') {
         if (typeof globalThis.__WEBKUOTA_FETCH !== 'function') return json({ ok: false, error: 'webkuota belum siap (boot belum selesai)' }, 503);
         return await globalThis.__WEBKUOTA_FETCH(request, url);
       }
@@ -610,7 +613,10 @@ async function handleRequest(request, env, ctx) {
   // 🟩 WEBKUOTA: teruskan halaman web & API ke Durable Object (public, tanpa secret).
   //   v-root: ROOT "/" dan "/api/*" = toko web; /webkuota tetap alias lama.
   //   🟩 REQ-APK v3.1.1: "/apk" + "/download-apk" ikut diteruskan (unduh APK).
-  if (url.pathname === '/' || url.pathname.startsWith('/api/') || url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname === '/webkuota' || url.pathname.startsWith('/webkuota/')) {
+  //   🟩 PWA-APP MODE (2026-12-11): manifest + sw.js + ikon app ikut diteruskan
+  //     (level worker ini yang pertama menyaring — tanpa ini aset PWA jatuh ke
+  //     fallback JSON bawah dan web tak bisa di-install ke homescreen).
+  if (url.pathname === '/' || url.pathname.startsWith('/api/') || url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname === '/webkuota' || url.pathname.startsWith('/webkuota/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/manifest.json' || url.pathname === '/sw.js' || url.pathname === '/icon-192.png' || url.pathname === '/icon-512.png' || url.pathname === '/apple-touch-icon.png') {
     // 🟡 [v9.87] WEB SELALU TERBUKA: kalau DO gagal (kuota/blokir platform,
     //   respons ≥500 / transport error) → halaman status "MODE TERBATAS"
     //   (HTTP 200) atau JSON degraded utk /api/* — bukan lagi error 502.
