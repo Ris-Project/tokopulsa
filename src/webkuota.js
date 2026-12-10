@@ -2901,30 +2901,27 @@ function appRefresh(silent){
   });
 }
 /* 🟩 INSTALL APP (2026-12-11) — REQ-OWNER: tombol "Install App" di tab Info
-   menggantikan Download APK yang dihapus. Chrome/Android: memakai event
-   beforeinstallprompt (dialog install bawaan browser, satu tap). iPhone &
-   browser tanpa dukungan: tampil panduan manual sesuai perangkat. Bila
-   aplikasi sudah terpasang (mode standalone) kartu berubah jadi status ✅. */
+   menggantikan Download APK yang dihapus. KARTU TANPA TEKS APA PUN — hanya
+   tombol hijau (REQ-OWNER: "jangan ditampilkan kata-kata ini", revision 2 —
+   semua <p> deskripsi & panduan dihapus total). Chrome/Android: dialog
+   install bawaan browser saat tombol ditekan. Bila aplikasi sudah terpasang
+   (mode standalone) SELURUH KARTU disembunyikan (bukan teks ✅). */
 var __instPrompt=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard()});
-window.addEventListener('appinstalled',function(){__instPrompt=null;toast('Aplikasi berhasil terpasang di layar utama!',true);updInstCard()});
+window.addEventListener('appinstalled',function(){__instPrompt=null;updInstCard()});
 function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
 function updInstCard(){
-  var btn=$('instBtn'),hint=$('instHint');if(!btn||!hint)return;
-  if(isStandalone()){btn.style.display='none';hint.innerHTML='✅ Aplikasi sudah terpasang — buka dari ikon di layar utama HP.';return}
-  if(__instPrompt){btn.style.display='';hint.innerHTML='Sekali tap — ikon aplikasi langsung muncul di layar utama HP.';return}
-  btn.style.display='none';
-  var iOS=/iphone|ipad|ipod/i.test(navigator.userAgent||'');
-  hint.innerHTML=iOS?'📱 Di iPhone: tap ikon <b>Bagikan ▲</b> di bawah Safari, lalu pilih <b>Tambahkan ke Layar Utama</b>.':'📲 Tap menu browser (titik tiga ⋮ di pojok kanan atas) lalu pilih <b>Install app</b> / <b>Tambahkan ke layar utama</b>.';
+  var card=$('instCard'),btn=$('instBtn');if(!btn)return;
+  if(isStandalone()){if(card)card.style.display='none';btn.style.display='none';return}
+  btn.style.display='';if(card)card.style.display='';
 }
 function installApp(){
-  if(!__instPrompt){updInstCard();return}
-  try{__instPrompt.prompt()}catch(eIP){toast('Install belum tersedia — pakai menu browser: Install app');__instPrompt=null;updInstCard();return}
+  if(!__instPrompt){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama');return}
+  try{__instPrompt.prompt()}catch(eIP){__instPrompt=null;return}
   __instPrompt.userChoice.then(function(ch){
     if(ch&&ch.outcome==='accepted')toast('Aplikasi berhasil terpasang di layar utama!',true);
-    else toast('Batal — tombol Install App tetap ada di tab Info');
     __instPrompt=null;updInstCard();
-  }).catch(function(){__instPrompt=null;updInstCard()});
+  }).catch(function(){__instPrompt=null});
 }
 function api(path,method,body,cb){
   var opts={method:method||'GET',headers:{'Content-Type':'application/json'}};
@@ -3565,12 +3562,11 @@ function renderInfo(){
      (info baru otomatis menggantikan info lama). Kartu "Produk Gangguan"
      DIHAPUS — semua produk normal & bisa dibeli. */
   h+='<div id="infoFeed" class="card"><div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="spin"></span><span class="mut">Memuat informasi...</span></div></div>';
-  /* 🟩 REQ-OWNER (2026-12-11): kartu DOWNLOAD APK DIHAPUS — diganti kartu
-     INSTALL APP (PWA add-to-homescreen): pasang aplikasi toko LANGSUNG dari
-     browser, tanpa file APK. Android (Chrome): dialog install bawaan muncul
-     saat tombol ditekan; iPhone/Safari: panduan "Tambahkan ke Layar Utama".
-     Logika di updInstCard() & installApp() (lihat blok JS INSTALL APP). */
-  h+='<div class="card" id="instCard"><h2>📱 Aplikasi '+esc((cfg&&cfg.store)||'Toko')+'</h2><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);display:none" onclick="installApp()">📲 Install App</button><p class="mut" id="instHint" style="margin-top:8px;font-size:11px">Menyiapkan tombol install...</p></div>';
+  /* 🟩 REQ-OWNER (2026-12-11 rev.2): kartu INSTALL APP TANPA TEKS — hanya
+     tombol "📲 Install App" (tanpa judul, tanpa <p> deskripsi, tanpa panduan).
+     Bila sudah terpasang (standalone) seluruh kartu disembunyikan oleh
+     updInstCard(). Logika di blok JS INSTALL APP. */
+  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install App</button></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
