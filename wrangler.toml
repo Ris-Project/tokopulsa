@@ -1,0 +1,136 @@
+# ============================================================
+# bot-gmail-buyer — konfigurasi Cloudflare Workers
+# Deploy otomatis: push ke GitHub → GitHub Actions → wrangler deploy
+# ============================================================
+name = "tokopulsa"
+main = "shims/worker-entry.js"
+# 🟩 FIX-DO-STALE: naik dari 2024-09-23 → 2025-01-01. Perubahan compatibility
+#   date MEMAKSA semua Durable Object restart saat deploy (DO yang lama bisa
+#   bertahan di RAM berhari-hari dengan kode lama jika terus menerima request).
+# 🟩 FIX-DO-STALE-2 (2026-12-03): naik 2025-01-01 → 2025-04-01. Kasus aktual:
+#   DO lama (v9.22) terus ter-pin di RAM — cron per menit + webhook membuat DO
+#   hampir tak pernah idle cukup lama untuk di-evict, jadi /wk-dbsync hibernate
+#   pun gagal mem-reboot. Perubahan compatibility date paksa DO restart dgn
+#   kode baru saat deploy. Efek samping 2025-04-01 (+nodejs_compat): process.env
+#   terisi otomatis dari vars — sesuai dgn pola shim yang sudah memakai
+#   process.env (tidak breaking).
+# 🟩 FIX-STALE-BACKEND (2026-12-03 v4.4): naik 2025-04-01 → 2025-08-01 (langsung, final).
+#   Kasus aktual: setelah deploy + hibernate, isolate lama bertahan dengan
+#   backend fs/sqlite menunjuk state DO generasi lama — gejala "Cannot perform
+#   I/O on behalf of a different Durable Object" di /api/* & halaman web.
+#   Perubahan compatibility date MEMAKSA runtime/isolate baru (boot bersih)
+#   + shims/runtime.js kini re-bind backend otomatis bila state berganti.
+# 🟩 FIX-STALE-MODULE (2026-12-06 v9.85): naik 2025-08-01 → 2025-11-01.
+#   Kasus aktual: buyer:false & ppob:false di /health BERTEMAN LAMA walau
+#   deploy berulang. Penyebab: state modul CJS (termasuk konstanta
+#   __PPOB_OK/__BUYER_OK hasil evaluasi BOT_TOKEN saat MODULE LOAD) bertahan
+#   di isolate lama yang terus hidup (cron per menit + webhook jarang
+#   meng-idle-kan isolate). DO instance baru di isolate yang SAMA → boot
+#   ulang memakai modul cache lama yang dibuat saat seting-ppob.js masih
+#   placeholder → startPpobBot/startBuyerBot langsung return tanpa
+#   mendaftarkan webhook handle. Bump compatibility_date MEMAKSA isolate
+#   baru → modul di-load ulang + runtime.js kini memulihkan seting-buyer.js
+#   & seting-ppob.js dari bundle deploy (FIX-CONFIG-DEPLOY-2) → token asli
+#   terbaca → buyer & ppob boot normal.
+compatibility_date = "2025-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# ---- Alias modul Node → shim Workers (jangan diubah) ----
+[alias]
+"better-sqlite3" = "./shims/better-sqlite3.js"
+"sqlite3" = "./shims/sqlite3.js"
+"fs" = "./shims/fs.js"
+"fs/promises" = "./shims/fs.js"
+"node-fetch" = "./shims/node-fetch.js"
+"https" = "./shims/https.js"
+"http" = "./shims/http.js"
+"express" = "./shims/express.js"
+"os" = "./shims/os.js"
+"net" = "./shims/net.js"
+"child_process" = "./shims/child_process.js"
+"winston" = "./shims/winston.js"
+
+# ---- Durable Object (database SQLite + state bot) ----
+[durable_objects]
+bindings = [
+  { name = "BOTDO", class_name = "BotDO" },
+]
+
+# FIX-DO-STALE-3: paksa DO reset & langsung pakai kode baru saat deploy.
+#   Default Cloudflare (sejak 2026-10-30) menunda update kode DO sampai 5 menit
+#   sambil menunggu hibernate; DO yang tak pernah hibernate (alarm 60 dtk +
+#   cron per menit + webhook) bisa memegang versi lama berhari-hari (kasus
+#   aktual: /health masih v9.22 setelah 4x deploy sukses). mode = "immediate"
+#   memaksa DO reset saat deploy - reset singkat, storage SQLite aman.
+[durable_objects.code_update_strategy]
+mode = "immediate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BotDO"]
+
+# ---- Cron terjadwal: job (adzan, auto-backup, QRIS pending,
+#      broadcast, saldo H2H) + perbaikan webhook otomatis ----
+# 🟩 FIX-DO-STALE langkah 2/2 FINAL: cron DIPASANG KEMBALI. Auto-heal versi
+#   (shims/worker-entry.js /tick) + compatibility date baru memastikan DO
+#   menjalankan kode terbaru; /wk-dbsync?secret=...&hibernate=1 tersedia
+#   bila suatu saat perlu memaksa restart manual.
+# 🟩 v9.63 HEMAT-TULIS DO FREE: cron per menit → tiap 2 menit. Kasus aktual
+#   (2026-12-05): "Exceeded allowed rows written in Durable Objects free tier"
+#   — kuota 100.000 baris-tulis/hari jebol → SEMUA tulisan gagal (register/
+#   login/order web + topup) sampai reset 00:00 UTC. Tick 2 menit memotong
+#   tulisan rutin ±50% dan cukup presisi utk QRIS (15 menit), broadcast,
+#   adzan & self-heal webhook. Kalau sudah Workers Paid, boleh balik ke
+#   "* * * * *" (per menit).
+[triggers]
+crons = ["*/2 * * * *"]
+
+# ---- Variabel publik (bukan rahasia) ----
+[vars]
+# Secret utk validasi webhook Telegram. BOLEH diganti (huruf/angka, min 16 char).
+WEBHOOK_SECRET = "4088da6c40094e5d1cb941e0cd406b5ed02d40d947ae1004"
+# Opsional: URL worker, mis. https://bot-gmail-buyer.<akun>.workers.dev
+# Kalau kosong, webhook dipasang otomatis saat kamu buka /setup?secret=...
+# ⚠️ FIX-WEBHOOK-1202: WAJIB sama dengan URL worker yang AKTIF sekarang.
+#    🟩 2026-12-09: worker aktif pindah ke tokopulsa.riswanxproject.workers.dev —
+#    webhook 3 bot dipasang via /setup?secret=... ke URL ini.
+WEBHOOK_URL = "https://tokopulsa.riswanxproject.workers.dev"
+# ⚡ KEEP-WARM: alarm pendek menjaga DO selalu hangat di RAM (respon instan).
+# ⚠️ PENTING (Workers FREE): DO di-billing DURASI WALL-CLOCK selama DO aktif
+#    ATAU idle di memori (tidak bisa hibernate). Alarm tiap 10 dtk membuat DO
+#    tak pernah tidur 24 jam ≈ 10.800 GB-s/hari -> MENEMBUS batas harian free
+#    tier 13.000 GB-s -> "Exceeded allowed duration in Durable Objects free
+#    tier" -> SEMUA bot mati sampai reset 00:00 UTC. Karena itu default kini
+#    "0" (DO bisa hibernate; durasi hanya dihitung saat benar-benar memproses).
+#    Kalau sudah upgrade ke Workers Paid ($5/bln), boleh set "10" lagi agar
+#    respon selalu instan.
+KEEP_WARM_SECS = "0"
+# Opsional: override config rahasia via Secrets (GitHub/Cloudflare) —
+# kalau kosong, dipakai nilai di src/seting.json, src/seting-buyer.js
+# & src/seting-ppob.js (bot PPOB).
+# BOT_TOKEN = ""
+# BUYER_BOT_TOKEN = ""
+# PPOB_BOT_TOKEN = ""          # token bot KETIGA (PPOB OkeConnect)
+# PPOB_ADMIN_ID = ""           # admin bot PPOB
+# PPOB_BOT_USERNAME = ""       # username bot PPOB tanpa @
+# PPOB_CASAKU_LICENSE_KEY = "" # opsional: Casaku QRIS utk topup PPOB
+# PPOB_CASAKU_QRIS_ID = ""     # opsional: QRIS id Casaku
+# PPOB_APIQRIS_API_KEY = ""    # fallback topup PPOB (APIQris AQ_LIVE_...)
+# PPOB_APIQRIS_PRIVATE_KEY = ""
+# PPOB_APIQRIS_MERCHANT_CODE = ""
+# OKEC_PIN = ""
+# OKEC_PASSWORD = ""
+# 🟩 FIX-IP-GONTA-GANTI: relay IP STATIS utk H2H OkeConnect.
+#   Egress Workers gonta-ganti -> whitelist IP di OkeConnect selalu ketolak.
+#   Solusi: jalankan "node tools/static-ip-relay.js" di satu VPS ber-IP statis,
+#   lalu isi (Secrets atau [vars] di sini):
+#     OKEC_PROXY_URL   = "http://IP_VPS:8788"   # boleh koma utk 2-3 relay
+#     OKEC_PROXY_KEY   = "passphrase-bersama"   # sama dgn RELAY_KEY di VPS
+#   Whitelist IP VPS relay (SATU IP, tidak berubah) di dashboard OkeConnect.
+#   Kosong = request H2H langsung dari Workers (perilaku lama, IP bisa ganti).
+# OKEC_PROXY_URL = ""
+# OKEC_PROXY_KEY = ""
+# OKEC_PROXY_HOSTS = "okeconnect.com"   # host yg di-relay (default cukup)
+# APIQRIS_API_KEY = ""          # kunci API live APIQris (AQ_LIVE_...)
+# APIQRIS_PRIVATE_KEY = ""      # private key verifikasi callback (whsec_...)
+# APIQRIS_MERCHANT_CODE = ""    # kode merchant / id_merchant toko

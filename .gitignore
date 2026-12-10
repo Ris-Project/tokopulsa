@@ -1,0 +1,4 @@
+node_modules/
+.wrangler/
+src/data-db/
+src/data-db-backup/

@@ -1,0 +1,12 @@
+{
+  "name": "okec-static-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Relay IP statis untuk H2H OkeConnect — paket siap upload ke panel hosting gratis (Pterodactyl). Start: npm start",
+  "scripts": {
+    "start": "node tools/relay-start-panel.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
