@@ -324,17 +324,57 @@ module.exports = function initTemaWeb(CTX) {
         const SOFTB = v.softB || '#f0f7f4';
         const OUTER = v.outer || '#dde6e4';
 
+        // 🟩 REQ-OWNER (2026-12-11): "untuk semua tema poinnya sesuaikan agar
+        //   terlihat dengan jelas" — warna tile menu (permukaan, ikon, label)
+        //   kini DIHITUNG PER TEMA lewat variabel --tile-a/--tile-b/--tile-fg/
+        //   --tile-lab (dan --qa-lab utk label quick-action). Dulu tile selalu
+        //   terang sementara ikon memakai var(--t3) & label var(--txt) — di
+        //   tema kaca gelap/terang ikon & label jadi pudar/susah dibaca.
+        let TILE_A, TILE_B, TILE_FG, TILE_LAB, QA_LAB = '', TILE_BLUR = '';
+        if (g === 'dark') {
+            // wallpaper gelap: tile = chip kaca PUTIH (netral & kontras di latar
+            // gelap, persis gaya screenshot owner), ikon = aksen TUA (t2).
+            // LABEL tile ada DI BAWAH chip — langsung di atas wallpaper gelap,
+            // jadi label harus TERANG (bukan gelap!) supaya terbaca.
+            TILE_A = 'rgba(255,255,255,.92)'; TILE_B = 'rgba(255,255,255,.78)';
+            TILE_FG = T2; TILE_LAB = '#eef2f8'; QA_LAB = '#f1f5f9';
+            TILE_BLUR = 'backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)';
+        } else if (g === 'light') {
+            // wallpaper terang: chip putih semi-transparan + ikon aksen tua
+            TILE_A = 'rgba(255,255,255,.94)'; TILE_B = 'rgba(255,255,255,.80)';
+            TILE_FG = T2; TILE_LAB = '#1f2d3d'; QA_LAB = T2;
+            TILE_BLUR = 'backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)';
+        } else if (t.dark) {
+            // polos gelap (Emas Royal / Midnight): tile gelap senada kartu,
+            // ikon aksen TERANG (t1) & label terang — kontras penuh.
+            TILE_A = SOFTA; TILE_B = SOFTB;
+            TILE_FG = T1; TILE_LAB = (v.txt || '#e6edf7');
+        } else {
+            // polos terang: tile softA/softB tema, ikon aksen TUA (t2 — lebih
+            // kontras dulu pakai t3), label warna teks tema.
+            TILE_A = SOFTA; TILE_B = SOFTB;
+            TILE_FG = T2; TILE_LAB = (v.txt || '#1d3430');
+        }
+        // 🟩 Tema kaca GELAP: kartu kacanya gelap tapi teks utama masih fallback
+        //   gelap (#1d3430) → gelap-di-gelap susah dibaca. Perbaiki global:
+        //   teks terang + garis pemisah transparan terang.
+        const TXT_FIX = (g === 'dark')
+            ? ';--txt:#eef2f8;--mut:rgba(214,224,238,.72);--line:rgba(255,255,255,.16)'
+            : '';
+
         let css = `
 /* ===== 🎨 TEMA WEB: ${t.emoji} ${t.nama} (${t.id}) ===== */
-:root{--t1:${T1};--t2:${T2};--t3:${T3};--tdk:${v.tdk || T3};--bg:${v.bg || '#f1f4f5'};--card:${v.card || '#ffffff'};--line:${v.line || '#e2ebe8'};--txt:${v.txt || '#1d3430'};--mut:${v.mut || '#7d918d'}}
+:root{--t1:${T1};--t2:${T2};--t3:${T3};--tdk:${v.tdk || T3};--bg:${v.bg || '#f1f4f5'};--card:${v.card || '#ffffff'};--line:${v.line || '#e2ebe8'};--txt:${v.txt || '#1d3430'};--mut:${v.mut || '#7d918d'}${TXT_FIX};--tile-a:${TILE_A};--tile-b:${TILE_B};--tile-fg:${TILE_FG};--tile-lab:${TILE_LAB}${QA_LAB ? (';--qa-lab:' + QA_LAB) : ''}}
 body{background:${OUTER}!important;color:var(--txt)}
 #app{background:${g ? 'transparent' : 'var(--bg)'}!important}
 header{background:linear-gradient(180deg,${T1},${T3})!important}
 .hero{background:linear-gradient(180deg,${rgba(T3, '.92')} 0%,${rgba(T3, '.85')} 52%,${rgba(T3, '0')} 100%)!important}
 .authhero{background:linear-gradient(180deg,${T1},${T3} 62%,${rgba(T3, '0')} 100%)!important}
 .profbanner{background:linear-gradient(180deg,${T1},${T3})!important}
-.tb{background:linear-gradient(140deg,${SOFTA},${SOFTB})!important;color:var(--t3)}
+.tb{background:linear-gradient(140deg,var(--tile-a),var(--tile-b))!important;color:var(--tile-fg)!important;${TILE_BLUR}}
 .tb.optb{background:#fff!important}
+.tl{color:var(--tile-lab)!important}
+.qa2 .lbl{color:var(--qa-lab,var(--txt))!important}
 .s-eye{background:${SOFTA}!important;color:var(--t3)}
 .s-eye:active{background:${SOFTB}!important}
 .tabs{background:${SOFTA}!important}
@@ -351,7 +391,7 @@ input:focus{border-color:var(--t3)!important}
 .sn-box{border-color:var(--t3)!important}
 .sn-box code{color:var(--tdk)!important}
 .sheet .grab{background:var(--line)!important}
-.qa-ic{box-shadow:0 4px 10px ${v.shadow || 'rgba(13,138,124,.28)'}!important}
+.qa-ic{box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 3px 9px ${v.shadow || 'rgba(13,138,124,.28)'}!important;${TILE_BLUR}}
 `;
 
         if (g) {
@@ -383,6 +423,19 @@ input,select{background:${GL_INPUT}!important;backdrop-filter:blur(8px);-webkit-
 .buybox,.saldo-row,.sn-box,.chat .bub{background:${GL_CARD2}!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .chat.new .bub{background:${GL_CARD2}!important;border-color:var(--t3)!important}
 .s-eye{background:${GL_CARD2}!important}
+${isDark ? `/* --- 🟩 perbaikan kontras teks utk komponen berlatar TETAP (req-owner 2026-12-11) --- */
+.tmsg.c{color:#16202e!important}
+.tmsg.c .tmt{color:#5b708a!important}
+.csinpbar input{color:#16202e!important}
+.tabs{background:rgba(255,255,255,.86)!important}
+.tabs button{color:#5b708a!important}
+.tabs button.on{background:var(--t3)!important;color:#16202e!important}
+.chip.on{color:#16202e!important}
+.warnbox,.okbox,.st-WAITING_PAYMENT,.st-PAID_UNPROCESSED,.st-PROCESSING,.st-SUCCESS,.st-FAILED,.st-EXPIRED,.st-CANCELLED,.countdown,.toast{color-scheme:light}
+` : `/* --- 🟩 tema kaca terang: chip/tab aktif aksen terang -> teks gelap biar jelas --- */
+.chip.on{color:#16202e!important}
+.tabs button.on{color:#16202e!important}
+`}
 `;
         }
 

@@ -2365,10 +2365,16 @@ main{flex:1;padding:0 14px;min-height:320px}
 .saldo-card{background:#fff;border-radius:16px;box-shadow:0 6px 18px rgba(9,80,70,.13);padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .s-lab{font-size:10.5px;color:var(--mut);font-weight:800;letter-spacing:.6px}
 .s-amt{font-size:20px;font-weight:900;color:var(--txt)}
-.qa-row{display:flex;background:#fff;border-radius:16px;padding:14px 4px;margin-top:10px;box-shadow:0 2px 10px rgba(10,80,70,.06)}
-.qa2{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;background:none;border:none;font-family:inherit}
-.qa-ic{width:42px;height:42px;border-radius:50%;background:linear-gradient(160deg,var(--t1),var(--t2));color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(13,138,124,.28)}
-.qa2 .lbl{font-size:11.5px;font-weight:700;color:var(--t3)}
+.qa-row{display:flex;background:#fff;border-radius:16px;padding:14px 6px;margin-top:10px;box-shadow:0 2px 10px rgba(10,80,70,.06)}
+/* 🟩 REQ-OWNER (2026-12-11): quick-action & tile menu diseragamkan gaya "squircle"
+   (kotak membulat + ikon berwarna + label di bawah) persis seperti contoh
+   screenshot owner — rapi 4 kolom, jarak seimbang. Warna ikon/label memakai
+   variabel --tile-* yang diisi PER TEMA oleh temaweb.js sehingga SELALU
+   terlihat jelas di semua 30 tema (fallback aman utk tanpa tema). */
+.qa2{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;background:none;border:none;font-family:inherit;min-width:0}
+.qa-ic{width:50px;height:50px;border-radius:17px;background:linear-gradient(150deg,var(--tile-a,#e9f5ee),var(--tile-b,#d0ebdc));color:var(--tile-fg,var(--t3));display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 3px 9px rgba(13,138,124,.20);transition:transform .12s ease}
+.qa2:active .qa-ic{transform:scale(.93)}
+.qa2 .lbl{font-size:11px;font-weight:700;color:var(--qa-lab,var(--txt));line-height:1.25;text-align:center;word-break:break-word}
 /* 🟩 REQ-OWNER (2026-12-03 v3.8): karosel DISEDERHANAKAN jadi 720x210 (sama
    dgn banner GERBANG) — permintaan owner "jadi sama 720x210 tapi tetep
    kelihatan jangan terpotong semuanya": SEMUA konten slide (tag/judul/
@@ -2404,11 +2410,14 @@ main{flex:1;padding:0 14px;min-height:320px}
 .sect{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 10px}
 .sect h2{font-size:15.5px;font-weight:800;margin-bottom:0}
 .pill{border:1.5px solid var(--t3);color:var(--t3);font-size:10px;font-weight:800;padding:4px 10px;border-radius:99px;letter-spacing:.4px}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;padding:2px 0 6px}
-.tile{display:flex;flex-direction:column;align-items:center;cursor:pointer}
-.tb{width:56px;height:56px;border-radius:18px;background:linear-gradient(140deg,#e9f5ee,#d0ebdc);display:flex;align-items:center;justify-content:center;color:var(--t3);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 3px 8px rgba(13,110,100,.12)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 8px;padding:2px 0 6px;justify-items:center}
+.tile{display:flex;flex-direction:column;align-items:center;cursor:pointer;min-width:0}
+.tile:active{transform:scale(.96)}
+.tb{width:58px;height:58px;border-radius:18px;background:linear-gradient(140deg,var(--tile-a,#e9f5ee),var(--tile-b,#d0ebdc));display:flex;align-items:center;justify-content:center;color:var(--tile-fg,var(--t3));box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 3px 8px rgba(13,110,100,.12)}
 .btx{min-width:32px;height:26px;padding:0 6px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;letter-spacing:.3px}
-.tl{font-size:10.5px;font-weight:700;color:var(--txt);margin-top:7px;text-align:center;line-height:1.3;word-break:break-word}
+/* label tile: warna dari tema (--tile-lab) + rapi: max 2 baris dgn tinggi baris
+   tetap supaya semua baris grid sejajar rata (tidak ada label menjulur). */
+.tl{font-size:11px;font-weight:700;color:var(--tile-lab,var(--txt));margin-top:7px;text-align:center;line-height:1.25;max-width:82px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .card{background:var(--card);border-radius:16px;padding:15px;margin-top:12px;box-shadow:0 2px 10px rgba(10,80,70,.06)}
 h2{font-size:15.5px;margin-bottom:8px;font-weight:800}
 .mut{color:var(--mut);font-size:12.5px;line-height:1.55}
@@ -3130,12 +3139,12 @@ function renderHome(){
   var gIdx=-1;
   for(var g0=0;g0<OC.length;g0++){if(OC[g0].category==='game'){gIdx=g0;break}}
   var quick='<div class="qa-row">';
-  if(gIdx>=0){quick+='<button class="qa2" onclick="openCat('+gIdx+')"><span class="qa-ic">'+ic(catIcon('game'),20)+'</span><span class="lbl">Topup game</span></button>'}
-  else{quick+='<button class="qa2" onclick="openTopup()"><span class="qa-ic">'+ic('plus',20)+'</span><span class="lbl">Top Up</span></button>'}
+  if(gIdx>=0){quick+='<button class="qa2" onclick="openCat('+gIdx+')"><span class="qa-ic">'+ic(catIcon('game'),24)+'</span><span class="lbl">Topup game</span></button>'}
+  else{quick+='<button class="qa2" onclick="openTopup()"><span class="qa-ic">'+ic('plus',24)+'</span><span class="lbl">Top Up</span></button>'}
   var n3=OC.slice(0,3);
-  for(var i=0;i<n3.length;i++){quick+='<button class="qa2" onclick="openCat('+i+')"><span class="qa-ic">'+ic(catIcon(n3[i].category),20)+'</span><span class="lbl">'+esc(shortCat(n3[i]))+'</span></button>'}
-  if(n3.length<2)quick+='<button class="qa2" onclick="goTab(1)"><span class="qa-ic">'+ic('receipt',20)+'</span><span class="lbl">Transaksi</span></button>';
-  if(n3.length<3)quick+='<button class="qa2" onclick="goTab(2)"><span class="qa-ic">'+ic('info',20)+'</span><span class="lbl">Bantuan</span></button>';
+  for(var i=0;i<n3.length;i++){quick+='<button class="qa2" onclick="openCat('+i+')"><span class="qa-ic">'+ic(catIcon(n3[i].category),24)+'</span><span class="lbl">'+esc(shortCat(n3[i]))+'</span></button>'}
+  if(n3.length<2)quick+='<button class="qa2" onclick="goTab(1)"><span class="qa-ic">'+ic('receipt',24)+'</span><span class="lbl">Transaksi</span></button>';
+  if(n3.length<3)quick+='<button class="qa2" onclick="goTab(2)"><span class="qa-ic">'+ic('info',24)+'</span><span class="lbl">Bantuan</span></button>';
   quick+='</div>';
   h+=quick;
   h+='<div class="ban" id="ban">'+renderBanner()+'</div>';
@@ -3711,7 +3720,7 @@ function renderAkun(){
      tanggal live (hari • tanggal bulan tahun • jam WIB). */
   h+='<div class="profbanner"><img class="pblogo" src="'+PBB+'" alt="TOKOPULSA"><div class="avatar">'+esc(init)+'</div><h2 class="mt8">'+esc(user.name||'Pengguna Web')+'</h2><p class="mut">No user: '+esc(user.phone)+'</p><p class="mut">Tgl Daftar: '+fmtTglDaftar(user.created_at)+'</p><div class="pbclock" id="profClock">—</div></div>';
   h+='<div class="card"><div class="saldo-row"><div style="text-align:left;flex:1;min-width:0"><div class="s-lab">SALDO WEB</div><div class="s-amt" id="saldoAkun">'+saldoText(user.saldo)+'</div></div><button class="s-eye" onclick="toggleSaldoEye()" aria-label="Sembunyikan saldo">'+eyeIcon()+'</button><button class="btn small" onclick="openTopup()">'+ic('plus',16)+' Top Up</button></div></div>';
-  h+='<div class="card" style="padding:4px 15px"><div class="mrow" onclick="goTab(1)">'+ic('receipt',20)+'<span>Riwayat Transaksi</span><span class="c">'+ic('chevR',16)+'</span></div><div class="mrow" onclick="openTopup()">'+ic('wallet',20)+'<span>Top Up Saldo (QRIS)</span><span class="c">'+ic('chevR',16)+'</span></div></div>';
+  h+='<div class="card" style="padding:4px 15px"><div class="mrow" onclick="goTab(1)">'+ic('receipt',24)+'<span>Riwayat Transaksi</span><span class="c">'+ic('chevR',16)+'</span></div><div class="mrow" onclick="openTopup()">'+ic('wallet',20)+'<span>Top Up Saldo (QRIS)</span><span class="c">'+ic('chevR',16)+'</span></div></div>';
   h+='<div class="card"><button class="btn ghost" onclick="doLogout()">'+ic('logout',18)+' Keluar</button></div>';
   $('main').innerHTML=h;
   tickClock();
