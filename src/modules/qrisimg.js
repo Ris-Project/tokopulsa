@@ -302,19 +302,22 @@ async function composeAnimePage(qrPngBytes, bgMod, info) {
     if (qr.width < 40 || qr.height < 40) throw new Error('QR terlalu kecil');
     pasteQr(bg.data, bg.width, qr, bgc.qrBox);
     if (info && (info.total || info.expiry)) {
-        const top = stripTopRow(bg.data, bg.width);
-        fillStripRows(bg.data, bg.width, bg.height, top + 5, bg.height - 2);
+        /* 🟩 v3: geometri strip dari modul (fallback: deteksi warna utk
+           template lama 1280x800) */
+        const top = (bgc.stripTop != null) ? bgc.stripTop : stripTopRow(bg.data, bg.width);
+        const bottom = (bgc.stripBottom != null) ? bgc.stripBottom : bg.height;
+        fillStripRows(bg.data, bg.width, bg.height, top + 5, bottom - 2);
         const fi = await fontImage();
-        const RED = [198, 40, 0], DARK = [55, 71, 79];
-        /* skala 0.8: 3 baris (tinggi teks ~24px) muat rapi di strip 110px */
-        drawTextRGBA(bg.data, bg.width, bg.height,
-            'TOTAL BAYAR: ' + (info.total || ''), 640, top + 0, RED, fi, 0.8);
-        if (info.expiry) {
-            drawTextRGBA(bg.data, bg.width, bg.height,
-                'BERLAKU SAMPAI ' + info.expiry, 640, top + 33, DARK, fi, 0.8);
-        }
-        drawTextRGBA(bg.data, bg.width, bg.height,
-            'BAYAR HARUS SESUAI NOMINAL TOTAL', 640, top + 65, DARK, fi, 0.8);
+        /* v3 (permintaan owner): teks PUTIH + bayangan gelap biar jelas
+           di amber, skala 1.2 — strip 144px muat 3 baris besar */
+        const SHADOW = [122, 74, 0];
+        const line = (t, dy) => {
+            drawTextRGBA(bg.data, bg.width, bg.height, t, 643, top + dy + 4, SHADOW, fi, 1.2);
+            drawTextRGBA(bg.data, bg.width, bg.height, t, 640, top + dy, [255, 255, 255], fi, 1.2);
+        };
+        line('TOTAL BAYAR: ' + (info.total || ''), 0);
+        if (info.expiry) line('BERLAKU SAMPAI ' + info.expiry, 40);
+        line('BAYAR HARUS SESUAI NOMINAL TOTAL', 80);
     }
     const png = await encodePngRgb(bg.width, bg.height, bg.data);
     console.log('🎨 [QRIS-ANIME] komposit ' + bg.width + 'x' + bg.height +
