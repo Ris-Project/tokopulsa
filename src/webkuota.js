@@ -2844,6 +2844,11 @@ function renderAuth(){
   $('main').innerHTML='<div class="authhero"><div class="alogo">'+esc(init)+'</div><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>'+
     '<div class="card authcard"><div class="tabs"><button id="tLogin" class="on" onclick="authTab(0)">Masuk</button><button id="tReg" onclick="authTab(1)">Daftar</button></div><div id="authForm"></div></div>'+
     '<p class="mut center" style="margin:12px 0 4px;line-height:1.75">Login pakai nomor HP & password.<br>Belum punya akun? Tap <b>Daftar</b>.</p>'+
+    /* 🟩 REQ-OWNER (2026-12-10): tombol SALURAN WHATSAPP di GERBANG — tampil untuk
+       SEMUA pengunjung (sebelum login), tepat di bawah bantuan login. Gaya outline
+       hijau WA, sama dengan tombol di kartu "Butuh Bantuan?" tab Info. Ganti link:
+       cari whatsapp.com/channel/ di src/webkuota.js. */
+    '<a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9E5xuElagoMgEjRo02" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a>'+
     (cfg&&!cfg.enabled?'<div class="warnbox">Toko web sedang dinonaktifkan admin. Silakan hubungi admin untuk informasi.</div>':'');
   authTab(0);
 }
