@@ -1868,6 +1868,38 @@ module.exports = function initWebKuota(CTX) {
     //   Workers : dipasang sebagai globalThis.__WEBKUOTA_FETCH
     //   Panel   : dijadwalkan oleh server http di bawah
     // ======================================================
+    // ======================================================
+    // 🟩 PWA-APP MODE (2026-12-11): ikon aplikasi (PNG base64) + source
+    //    service worker /sw.js — web bisa di-install ke homescreen & jalan
+    //    STANDALONE tanpa address bar (tampilan seperti aplikasi asli).
+    //    Ikon: gradient teal + monogram "T." — full-bleed, zona aman maskable
+    //    80% (aman utk Android adaptive icon & iOS rounded). Regenerasi ikon:
+    //    python scripts/gen-app-icons.py lalu embed ulang base64 di bawah.
+    // ======================================================
+    var __ICO = {
+        '/icon-512.png': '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',
+        '/icon-192.png': 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADzUlEQVR42u3bvWpUQRyG8UlI5/oRcEFvwWyIEhBEvAHvwM7KQvAC7LwGba3Eyt5LsFfcgKWFmOyHJmi0PRbCokmImzO7zsyZ34NFjCwcZ959n//sObty5/XLgELYOZjmdklrTdPYmFLIcLNW7UpBbFy6LEDoFGshUFhhGtNA6A4ChEiFMRiFaaCKDmLrfQEChSGlxRzj0ZUEURgoTAFRGCgMFAYFpIFgBkIxFURh8hMXIPmRHwoToZQBQknsfJ1kdT1OYRAgJD2FmYHKmn88kQgKA2YKswgFHcHGGggUBjiF8ZcGggDBKQzV+iu4G18OmW4ThSG2gZC9v76Mcw4QhfFXRIDER/04hWkfQzQKrB8zkP6hMPVDYSg0PcHnQORFYZ2sn1Epl0phECD1k1RhHCY9Gkh6BAglQmHqRwNJjwBJT7EK80li2vRMR0VfvwaSHgGSnoQKK/cQ9mDr5v2N7Q7swcWnT8xAiKHgLaAwRDZQ433rP1KpwiSIwkBhqLlJNRBiZyCoIKcw+aEwOMajQoVBfigMqVi59eJZ5UvwaPv2vWs3Wrzw7qvnbz59rH4G8lB9Wz5MR1aPwiBAoLCkh6C2K9AEq7c6nOx5G7XPT/V/VkMIw8meGCFWYcPx7u8fBv0r1mVe91WvsBM+iZ61kSShTYCqStJwsjf9+UMOYhQ2xyqPu5akxcx8jTvRZ7wbP5zszn4e9K+WFprd5ZzDKCx6P7IN0xJCg7MrbA7HHd2nJJFqGZfWK6CAlvdA2XDy+cTfLyRYi+4VCUqhME5B8L0wM3Qk7sYjyxlIBVFYTTGQHwoDhakgCpM9CgMECP9LYU31z9S1n4CaxuppIAgQkp7CfC+saf9CCvMeggCBwgp1H4WJAQQIKRXGRBEv9FC9NYiLnhkIoDAFRGGGIAoDhSkgBaSBYAYyRVOY/FQRIPmRHwozRVOY/DiFoU6FIWsOz7/986+979dzUxiHxShsuat3eOHd8Tz1vm1RGNqk5/TfCxDmTUk+GaKwYr8XlsfGaSAIECisVPdRmBjkSe9gs/W/ChBOS0k+6QkhrJx7/NBWZX2eX3//V3r2N7O6PHfjs++h/cGR2ccpDJ06hVkEUBhSBUh8QGEwRMMMBAoDKAwUBgoDhQEChGUrjMOggSBAoDBoIECAQGHQQBAg4B8KYzDEzUDupoLCkPAUZhFAYaAwUBg0EGAGAoWBwkBhAIWBwiBA6KrCOAwaCAIECkN9ARIfUBgoDBoIAgScWWEWATEBkiBQGCgMFAYKAygMGghmIFAYQGGgMFAYKAw4xi/8299Mn+CpvQAAAABJRU5ErkJggg==',
+        '/apple-touch-icon.png': 'iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAADvElEQVR42u3dwU4TURiG4SmysxpIINGNeyONutTECzHxCog34B2414VrY7wDr8C4NGpovQShU1QCXRA3x42CEKe009I5Z87zhoXWmEznfH7v/7cVOo/evSkQE4OD/UiuZDWE4DyiIp4TWXEYsXFnbSOW5nAYUbZHLOGgFemgFczcHIpDcWiOlGbS9Y2iCI1/CQdohVlsK9Jh5gCtKA5aAa2AVtAWrWgOTGoO1RFnc5g5EHNz6A0jh1WWVmilFQx+jGK4DOGAbYVTNAeEA0vSipsQ2zRaag7QCmwraNmqojkMHAbSlGrDzIE0Zg7VwSnV4QCn0ErktfG9jO2SaEVvVIfDyxxqg1ZAK2pjkeGQDcMGraiNGlqB3qCVGGtjGPPl0YpkCAdqaYVX1IbmkAwDqWQscJWVDrsrraiN2ZsDy0rG/jCtC6YVyaAVychhW3l6/+Hj23dTvNeHv45vvXqeUjhCelpJ2INp3W1aQYu0kjAhsdazrXAirYBWFIfmgOZo2yZbpPXpGc0B4UAeq2zKXqEVtIPOg9cvcnvOVzor759sz/q3Xn788Pbrp8FoL6ttJcMXOuo85eH4aFDuGkgB4QCtLGjfCbndK82B6uboj/aKotjavOFeXNg2uXXsH630y92MItKpdcohO62c+X8r/b9LvCJBUfWubL9sc0oGZd0XskJu4ZhIm7rk5LmsrhjDpw1HmO7Onr44uLV5M51A7C60AXKbOWZ/vv0y6qBUBGLuIw60MvdJLDkuF0cBl62VWU7r238fnzM0Cw2B6rg0rdQ83Xje0jRyTIe5HUvUSgqojsi0knw2Aq0AtKI6aEU2aAXCgaVqJeT3GdLaTzn4DClgIDWQWmWlg1ZAK80VR0Er0iEdtAJaMY/SinTQCmjFPEor0kEroBXzqOZATs2RX3UE3xNMc2DO5jByGDloZW6tBFoBTpsDETC+9vnk192je7SS3LZyWT8tZXz9y7mgdA+j+HnstNJ0Z5xNxoQHhUMyIsoHrUS8rTR9NJoDwgFaSWtb6R70xms7VX/U+EuymqNhuge9KR9spDnyO5DI3lzp/uyN13f+/W0k96lz9dm2f76oaI4cqwO0AgMpaAVLD0eQDdAKaAW2FdAKaAW0AlqBcKD9WuEVaA4YSGGVBa2AVkAroBXQCloejiAdoBXQCmwroBXQCjQHUmsO1QHNAeEArUBzQDhAK9AcEA7QCjQHcK459AZoBbSChTaHmwDNgZmbQ3WAVkAroBXQCmgFtAJaAa2AVkArAK1gWn4DVfy81faf+mQAAAAASUVORK5CYII='
+    };
+    var __SW_SRC = "const CW='toko-shell-v1';\n" +
+        "const SHELL=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/apple-touch-icon.png'];\n" +
+        "self.addEventListener('install',function(e){e.waitUntil(caches.open(CW).then(function(c){return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});\n" +
+        "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CW}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});\n" +
+        "self.addEventListener('fetch',function(e){\n" +
+        " var q=e.request; if(q.method!=='GET')return;\n" +
+        " var u=new URL(q.url); if(u.origin!==location.origin)return;\n" +
+        " var p=u.pathname;\n" +
+        " if(p.indexOf('/api/')===0||p.indexOf('/webkuota/api/')===0||p==='/apk'||p==='/download-apk'||p==='/webkuota/apk')return;\n" +
+        " if(q.mode==='navigate'){\n" +
+        "  e.respondWith(fetch(q).then(function(r){try{caches.open(CW).then(function(c){c.put('/',r.clone())})}catch(eX){}return r}).catch(function(){return caches.match('/')||fetch(q)}));\n" +
+        "  return;\n" +
+        " }\n" +
+        " if(p==='/manifest.webmanifest'||p.slice(-4)==='.png'){\n" +
+        "  e.respondWith(caches.match(q).then(function(m){return m||fetch(q).then(function(r){try{caches.open(CW).then(function(c){c.put(q,r.clone())})}catch(eX){}return r})}));\n" +
+        "  return;\n" +
+        " }\n" +
+        "});\n";
+
     async function handleWebKuotaRequest(request, url) {
         try {
             await ensureInit();
@@ -1893,6 +1925,36 @@ module.exports = function initWebKuota(CTX) {
                 // 🟩 TEMA-WEB v1: CSS tema aktif (key 'webkuota_tema' via /temaweb)
                 //   ikut disuntikkan ke halaman.
                 return html(buildPageHtml(cfgPage && cfgPage.store, cfgPage && cfgPage.versi, cfgPage && cfgPage.tema));
+            }
+
+            // ---------- PWA-APP MODE (🟩 REQ-OWNER 2026-12-11) ----------
+            // Aset PWA: manifest + service worker + ikon aplikasi. Membuat web
+            // bisa di-install ke homescreen & dibuka TANPA address bar
+            // (standalone) — terasa seperti aplikasi asli. Nama toko di
+            // manifest ikut override DB (nama_store), tema warna default teal.
+            if (method === 'GET' && (pathname === '/manifest.webmanifest' || pathname === '/manifest.json')) {
+                let __nm = 'TOKOPULSA';
+                try { const __cMn = await getWebConfig(); if (__cMn && __cMn.store) __nm = (String(__cMn.store).split(/\s+[Xx\u00d7]\s+/)[0].trim() || __nm); } catch (eMn) {}
+                const __man = {
+                    name: __nm + ' - Beli Pulsa, Kuota & PPOB',
+                    short_name: __nm,
+                    description: 'Beli pulsa, kuota, e-wallet, PLN & top up game langsung dari web.',
+                    start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait',
+                    background_color: '#f1f4f5', theme_color: '#0d8a7c',
+                    icons: [
+                        { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                        { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                };
+                return new Response(JSON.stringify(__man), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=1800' } });
+            }
+            if (method === 'GET' && pathname === '/sw.js') {
+                return new Response(__SW_SRC, { headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' } });
+            }
+            const __icoB64 = __ICO[pathname.slice(1)];
+            if (method === 'GET' && __icoB64) {
+                const __bytes = Uint8Array.from(atob(__icoB64), function (c) { return c.charCodeAt(0); });
+                return new Response(__bytes, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' } });
             }
 
             // ---------- DOWNLOAD APK TOKOPULSA (🟩 REQ-APK 2026-12-03 v3.1) ----------
@@ -2346,13 +2408,36 @@ module.exports = function initWebKuota(CTX) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d8a7c">
+<!-- 🟩 PWA-APP MODE (2026-12-11): tampilan seperti aplikasi asli —
+     installable ke homescreen (Add to Home Screen), jalan STANDALONE tanpa
+     address bar browser, ikon app sendiri, status bar transparan di iOS. -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="` + storeName + `">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
+<link rel="icon" href="/icon-512.png" sizes="512x512" type="image/png">
 <title>` + storeName + ` — Beli Pulsa, Kuota & PPOB (Tanpa Telegram)</title>
 <style>
 :root{--t1:#12a590;--t2:#0b7f70;--t3:#0d8a7c;--tdk:#086558;--bg:#f1f4f5;--card:#ffffff;--line:#e2ebe8;--txt:#1d3430;--mut:#7d918d;--err:#d64545}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:#dde6e4;color:var(--txt);min-height:100vh;display:flex;justify-content:center}
-#app{width:100%;max-width:480px;min-height:100vh;background:var(--bg);display:flex;flex-direction:column;box-shadow:0 0 34px rgba(0,0,0,.10)}
-header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#12a590,#0d8a7c);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+/* 🟩 PWA-APP MODE (2026-12-11) — rasa aplikasi asli:
+   tanpa zoom double-tap (touch-action), tanpa bounce/pull-to-refresh browser
+   (overscroll), teks UI tak bisa diseleksi (kecuali input & chat), gambar
+   tidak bisa di-drag, tinggi layar pakai dvh, header menembus status bar
+   (safe-area) saat standalone, font input 16px (anti auto-zoom iOS). */
+html{overscroll-behavior:none}
+body{min-height:100dvh;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+img{-webkit-user-drag:none}
+input,select,textarea{user-select:text;-webkit-user-select:text}
+.bub{user-select:text;-webkit-user-select:text}
+.chips{scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+#app{width:100%;max-width:480px;min-height:100vh;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column;box-shadow:0 0 34px rgba(0,0,0,.10)}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#12a590,#0d8a7c);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px}
 .hlogo{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;flex:none}
 .hmid{flex:1;min-width:0}
 .hgreet{font-size:16.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2432,7 +2517,7 @@ main{flex:1;padding:0 14px;min-height:320px}
 .card{background:var(--card);border-radius:16px;padding:15px;margin-top:12px;box-shadow:0 2px 10px rgba(10,80,70,.06)}
 h2{font-size:15.5px;margin-bottom:8px;font-weight:800}
 .mut{color:var(--mut);font-size:12.5px;line-height:1.55}
-input,select{width:100%;background:#fff;border:1.5px solid var(--line);border-radius:12px;color:var(--txt);padding:12px 14px;font-size:15px;outline:none;margin-top:6px;font-family:inherit}
+input,select{width:100%;background:#fff;border:1.5px solid var(--line);border-radius:12px;color:var(--txt);padding:12px 14px;font-size:16px;outline:none;margin-top:6px;font-family:inherit}
 input:focus{border-color:var(--t3)}
 label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;display:block;margin-top:12px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;border:none;border-radius:13px;padding:13px;font-size:15px;font-weight:800;cursor:pointer;margin-top:14px;background:linear-gradient(95deg,var(--t1),var(--t2));color:#fff;font-family:inherit;box-shadow:0 5px 14px rgba(13,138,124,.30)}
@@ -3742,6 +3827,12 @@ function doLogout(){
   localStorage.removeItem('wk_token');token='';user=null;stopPoll();csStopPoll();
   renderAuth();toast('Sampai jumpa!',true);
 }
+/* ---------- 🟩 PWA-APP MODE (2026-12-11) ---------- */
+/* 1) Daftarkan service worker (biar bisa di-install & tahan offline). */
+try{if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}}catch(eSW){}
+/* 2) Transisi halus ala aplikasi saat isi layar utama berganti (ganti tab,
+      buka kategori, render beranda) — fade+slide 180ms, tidak mengganggu. */
+try{var __mainEl=document.getElementById('main');if(__mainEl&&__mainEl.animate){new MutationObserver(function(){try{__mainEl.animate([{opacity:.35,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'})}catch(eAnim){}}).observe(__mainEl,{childList:true})}}catch(eMO){}
 /* ---------- BOOT ---------- */
 (function boot(){
   api('config','GET',null,function(j){
