@@ -3320,25 +3320,45 @@ function renderHome(){
      ("kuota jangan pulsa") kini terpenuhi secara alami lewat grup; override
      klik v9.94 DIHAPUS karena label grup = tujuan klik (tidak mengecoh). */
   var pillH='<span class="pill">'+(cfg&&cfg.promo&&cfg.promo.enabled?'PROMO AKTIF':'TERLARIS')+'</span>';
+  /* 🟩 REVISI 3.5 (v9.98) — REQ-OWNER (2026-12-11): (1) baris MASA AKTIF
+     dipindah TEPAT DI BAWAH baris KUOTA; (2) tile GAMES bersatu dengan tile
+     PLN dalam SATU grid berlabel "PLN & Games" — tile PLN (1 operator) tidak
+     lagi sendirian di barisnya, semua tile mengalir per baris 4 tanpa baris
+     setengah kosong. HANYA tampilan Beranda yang digabung — tile tetap
+     membuka kategori asalnya (tile PLN → halaman PLN, tile game → Games). */
+  var __idxByCat={};
+  for(var hc0=0;hc0<OC.length;hc0++){if(OC[hc0]&&OC[hc0].category)__idxByCat[OC[hc0].category]=hc0}
+  var __homeGroups=[
+    {cats:['pulsa']},
+    {cats:['kuota']},
+    {cats:['masaaktif']},
+    {cats:['ewallet']},
+    {cats:['pln','game']}
+  ];
   var firstS=true;
-  for(var s0=0;s0<OC.length;s0++){
-    var catS=OC[s0];if(!catS)continue;
-    var opsS=catS.operators||[];
-    if(!opsS.length)continue; /* kategori tanpa operator = tanpa produk -> skip */
-    var seenC={},gT='',cntC=0;
-    for(var s1=0;s1<opsS.length;s1++){
-      var opS=opsS[s1];
-      var nmK=String(opS.name||'').toUpperCase().replace(/\s+/g,' ').trim();
-      if(!nmK||seenC[nmK])continue; /* duplikat nama dalam kategori -> sekali saja */
-      seenC[nmK]=1;cntC++;
-      var brS=opBrand(String(opS.name||''));
-      /* logo ASLI operator; fallback badge utk operator tak dikenal */
-      var opSIc=brS.img?'<img class="opimg" src="'+brS.img+'" alt="'+esc(String(opS.name||''))+'">':'<span class="btx" style="background:'+brS.bg+';color:'+brS.fg+'">'+esc(brS.tx)+'</span>';
-      gT+='<div class="tile" onclick="openCat('+s0+','+s1+')"><div class="tb'+(brS.img?' optb':'')+'">'+opSIc+'</div><div class="tl">'+esc(String(opS.name||''))+'</div></div>';
+  for(var hg0=0;hg0<__homeGroups.length;hg0++){
+    var gG=__homeGroups[hg0],gT='',cntC=0,seenC={},labParts=[];
+    for(var hg1=0;hg1<gG.cats.length;hg1++){
+      var s0=__idxByCat[gG.cats[hg1]];
+      if(s0==null)continue; /* kategori tidak ada di katalog -> skip */
+      var catS=OC[s0];if(!catS)continue;
+      var opsS=catS.operators||[];
+      if(!opsS.length)continue; /* kategori tanpa operator = tanpa produk -> skip */
+      labParts.push(shortCat(catS));
+      for(var s1=0;s1<opsS.length;s1++){
+        var opS=opsS[s1];
+        var nmK=String(opS.name||'').toUpperCase().replace(/\s+/g,' ').trim();
+        if(!nmK||seenC[nmK])continue; /* duplikat nama dalam grup -> sekali saja */
+        seenC[nmK]=1;cntC++;
+        var brS=opBrand(String(opS.name||''));
+        /* logo ASLI operator; fallback badge utk operator tak dikenal */
+        var opSIc=brS.img?'<img class="opimg" src="'+brS.img+'" alt="'+esc(String(opS.name||''))+'">':'<span class="btx" style="background:'+brS.bg+';color:'+brS.fg+'">'+esc(brS.tx)+'</span>';
+        gT+='<div class="tile" onclick="openCat('+s0+','+s1+')"><div class="tb'+(brS.img?' optb':'')+'">'+opSIc+'</div><div class="tl">'+esc(String(opS.name||''))+'</div></div>';
+      }
     }
     if(!gT)continue;
     /* garis pemisah berlabel: [Kategori] [jumlah] ——————— (pill promo di grup pertama) */
-    h+='<div class="sdiv"><span class="sdl">'+esc(shortCat(catS))+'</span><span class="sdn">'+cntC+'</span><span class="sdline"></span>'+(firstS?pillH:'')+'</div><div class="grid">'+gT+'</div>';
+    h+='<div class="sdiv"><span class="sdl">'+esc(labParts.join(' & '))+'</span><span class="sdn">'+cntC+'</span><span class="sdline"></span>'+(firstS?pillH:'')+'</div><div class="grid">'+gT+'</div>';
     firstS=false;
   }
   /* 🟩 REQ-OWNER (2026-12-04): grid Kemitraan (LAYANAN) DIHAPUS dari Beranda
