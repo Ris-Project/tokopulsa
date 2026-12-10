@@ -60,9 +60,11 @@ module.exports = function initWebKuota(CTX) {
     //   dibersihkan tiap boot oleh modules/ppob.js (cleanup HAPUS_OPERATOR_
     //   BLOKIR) + sync provider diblokir (filter HAPUS_OP_HIT) — pola sama
     //   dgn FLAZZ BCA. Varian ejaan "BERLANGGANAN VCR VIDIO" ikut diblokir.
-    // 🟩 REQ-OWNER (2026-12-11 rev.5): TOL MANDIRI + operator "+MASA AKTIF *"
-    //   ikut DIHAPUS dari WEB (selain blokir nama, kategori 'masaaktif' juga
-    //   disaring utuh di getCatalog() & __katalogDariBaris()).
+    // 🟩 REQ-OWNER (2026-12-11 rev.6): TOL MANDIRI + operator GENERIK "+MASA
+    //   AKTIF" DIHAPUS dari WEB. CATATAN: yang dihapus CUMA yang generik —
+    //   operator PER-OPERATOR (+MASA AKTIF XL/TRI/AXIS/INDOSAT) TETAP ADA
+    //   (REQ-OWNER: "yang di hapus bukan 5-5 nya"), kategori 'masaaktif'
+    //   TIDAK lagi difilter utuh di getCatalog()/__katalogDariBaris().
     const HAPUS_OPERATOR_BLOKIR_WEB = [
         'ARENA BREAKOUT', 'ARENA OF VALOR', 'BELANGGANAN VCR VIDIO', 'BERLANGGANAN VCR VIDIO',
         'BERLANGGANAN GENFLIX', 'BERLANGGANAN VCR WETV', 'BERLANGGANAN VCR WIFI ID', 'BLOOD STRIKE',
@@ -76,7 +78,7 @@ module.exports = function initWebKuota(CTX) {
         'TELKOMSEL COMBO SAKTI OMNI', 'TOP UP MAXIM CUSTOMER', 'VOUCHER BELANJA INDOMARET',
         'WEREWOLF', 'ZEPETO',
         'TOL MANDIRI',
-        '+MASA AKTIF', '+MASA AKTIF TRI', '+MASA AKTIF AXIS', '+MASA AKTIF XL', '+MASA AKTIF INDOSAT',
+        '+MASA AKTIF',
     ];
     const __normOpBlokirWeb = (s) => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
     const HAPUS_OPERATOR_SET_WEB = new Set(HAPUS_OPERATOR_BLOKIR_WEB.map(__normOpBlokirWeb));
@@ -330,9 +332,9 @@ module.exports = function initWebKuota(CTX) {
             if (__reFlazz.test(String(p.operator_name || '')) || __reFlazz.test(String(p.name || ''))) continue;
             // 🟩 REQ-OWNER (2026-12-11): 40 operator game blokir — juga difilter di jalur darurat
             if (HAPUS_OP_HIT_WEB(p.operator_name)) continue;
-            // 🟩 REQ-OWNER (2026-12-11 rev.5): kategori MASA AKTIF + TOL MANDIRI
-            //   DIHAPUS dari web — juga difilter di jalur darurat snapshot/seed
-            if (p.category === 'masaaktif') continue;
+            // 🟩 REQ-OWNER (2026-12-11 rev.6): operator generik "+MASA AKTIF" &
+            //   TOL MANDIRI tetap difilter di jalur darurat (via HAPUS_OP_HIT_WEB
+            //   di atas) — operator per-operator masa aktif BOLEH lewat.
             const hInfo = await hitungHargaWeb(p.cost, p.category);
             const field = destFieldInfo(p.category, p.operator_name, p.name);
             const cat = p.category || 'lainnya';
@@ -838,7 +840,7 @@ module.exports = function initWebKuota(CTX) {
         //   produk tersinkron otomatis dari provider — kalau sinkronisasi
         //   menambahkannya lagi, filter ini tetap menyembunyikannya dari web.
         //   (pola sama dgn filter FLAZZ BCA di bawah)
-        const prodsOk = products.filter(p => !__reFlazz.test(String(p.operator_name || '')) && !__reFlazz.test(String(p.name || '')) && !HAPUS_OP_HIT_WEB(p.operator_name) && p.category !== 'masaaktif');
+        const prodsOk = products.filter(p => !__reFlazz.test(String(p.operator_name || '')) && !__reFlazz.test(String(p.name || '')) && !HAPUS_OP_HIT_WEB(p.operator_name));
         const out = {};
         for (const p of prodsOk) {
             const hInfo = await hitungHargaWeb(p.cost, p.category);
