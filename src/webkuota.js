@@ -3378,7 +3378,12 @@ function renderInfo(){
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
   /* 🟩 REQ-OWNER (2026-12-03 v2): tombol LIVE CHAT CS langsung dari web
      (chat masuk ke bot admin & dibalas dari bot — tampil di sini real-time). */
-  h+='<div class="card"><h2>Butuh Bantuan?</h2><p class="mut">Ada kendala order, pembayaran, atau garansi? CS online setiap hari — chat langsung dari web atau lewat WhatsApp.</p><button class="btn" onclick="openCsChat()">💬 Live Chat CS (Web)</button><a class="btn ghost" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);text-decoration:none" href="https://wa.me/6287745148443" target="_blank" rel="noopener">💬 Hubungi CS via WhatsApp</a></div>';
+  /* 🟩 REQ-OWNER (2026-12-10): kartu SALURAN WHATSAPP — link saluran WA resmi
+     TokoPulsa ditambahkan DI BAWAH tombol "Hubungi CS via WhatsApp" (kartu
+     Butuh Bantuan?, tab Info). Gaya outline hijau WA agar jelas urutan:
+     Live Chat (utama) → CS WA → Saluran WA (ikuti). Ganti link: cari
+     whatsapp.com/channel/ di src/webkuota.js. */
+  h+='<div class="card"><h2>Butuh Bantuan?</h2><p class="mut">Ada kendala order, pembayaran, atau garansi? CS online setiap hari — chat langsung dari web atau lewat WhatsApp.</p><button class="btn" onclick="openCsChat()">💬 Live Chat CS (Web)</button><a class="btn ghost" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);text-decoration:none" href="https://wa.me/6287745148443" target="_blank" rel="noopener">💬 Hubungi CS via WhatsApp</a><a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9ccJkCHDyj8NJovL3l" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a></div>';
   $('main').innerHTML=h;
   loadInfoFeed();
   window.scrollTo(0,0);
