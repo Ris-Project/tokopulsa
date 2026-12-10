@@ -118,6 +118,9 @@ async function rkSend(ctx, text, rows, extra = {}) {
 
 // ==========================================================
 // 🟩 REQ-OWNER (2026-12-11): 40 OPERATOR GAME DIHAPUS PERMANEN dari BOT & WEB
+// 🟩 REQ-OWNER (2026-12-11 rev.5): TOL MANDIRI + operator +MASA AKTIF * juga
+//   DIHAPUS PERMANEN dari BOT & WEB ("sudah ada sesuai operator" — produk
+//   masa aktif per-operator tetap ada di kategori masing-masing).
 // ==========================================================
 // Seluruh operator dalam daftar blokir ini (beserta SELURUH produknya) dihapus
 // tiap boot (idempoten, murah) — pola sama dgn cleanup FLAZZ BCA di bawah.
@@ -136,6 +139,8 @@ const HAPUS_OPERATOR_BLOKIR = [
     'PEMBELIAN EDC MINI ATM', 'POINT BLANK ZEPETTO', 'PUBG NEW STATE', 'SHOPEE DRIVER',
     'TELKOMSEL COMBO SAKTI OMNI', 'TOP UP MAXIM CUSTOMER', 'VOUCHER BELANJA INDOMARET',
     'WEREWOLF', 'ZEPETO',
+    'TOL MANDIRI',
+    '+MASA AKTIF', '+MASA AKTIF TRI', '+MASA AKTIF AXIS', '+MASA AKTIF XL', '+MASA AKTIF INDOSAT',
 ];
 const __normOpBlokir = (s) => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
 const HAPUS_OPERATOR_SET = new Set(HAPUS_OPERATOR_BLOKIR.map(__normOpBlokir));
@@ -580,6 +585,26 @@ async function initDatabase() {
         if (__hxDel || __hxProd) console.log(`🧹 [CLEANUP] ${__hxDel} operator game blokir dihapus dari bot (beserta ${__hxProd} produk)`);
     } catch (eHx) { console.warn('⚠️ [CLEANUP] blokir operator game gagal (dilewati, tidak berbahaya):', (eHx && eHx.message) || eHx); }
 
+    /* 🟩 REQ-OWNER (2026-12-11 rev.5): TOL MANDIRI + SELURUH kategori MASA
+       AKTIF DIHAPUS dari BOT — sapu bersih BERJALAN TIAP BOOT (murah &
+       idempoten): (1) operator TOL MANDIRI & "+MASA AKTIF *" dihapus beserta
+       produknya lewat HAPUS_OPERATOR_BLOKIR di atas; (2) lapisan kedua: SEMUA
+       operator kategori 'masaaktif' dihapus apa pun namanya (kebal varian
+       penamaan provider). Produk masa aktif per-operator (di kategori pulsa/
+       kuota masing-masing operator) TETAP ADA — sesuai permintaan owner.
+       Sinkronisasi provider diblokir menambahkan kembali (skip kategori
+       masaaktif + HAPUS_OP_HIT di syncProdukDariProvider). */
+    try {
+        const __maOps = await dbAll(`SELECT id FROM operators WHERE category = 'masaaktif'`);
+        let __maProd = 0;
+        for (const mop of __maOps) {
+            const rDel = await dbRun(`DELETE FROM products WHERE operator_id = ?`, [mop.id]);
+            __maProd += (rDel && rDel.changes) || 0;
+            await dbRun(`DELETE FROM operators WHERE id = ?`, [mop.id]);
+        }
+        if (__maOps.length) console.log(`🧹 [CLEANUP] kategori MASA AKTIF dihapus dari bot: ${__maOps.length} operator, ${__maProd} produk`);
+    } catch (eMa) { console.warn('⚠️ [CLEANUP] masa aktif gagal (dilewati, tidak berbahaya):', (eMa && eMa.message) || eMa); }
+
     const rMinTopup = await dbGet(`SELECT key FROM bot_settings WHERE key = 'reseller_min_topup'`);
     if (!rMinTopup) await dbRun(`INSERT INTO bot_settings (key, value, type) VALUES ('reseller_min_topup', '60000', 'int')`);
     const rDiscount = await dbGet(`SELECT key FROM bot_settings WHERE key = 'reseller_discount'`);
@@ -609,7 +634,7 @@ async function initDatabase() {
         ['TRI', 'kuota'], ['SMARTFREN', 'kuota'], ['TELKOMSEL', 'kuota'], ['BY U', 'kuota'],
         ['XL', 'pulsa'], ['AXIS', 'pulsa'], ['INDOSAT', 'pulsa'],
         ['TRI', 'pulsa'], ['SMARTFREN', 'pulsa'], ['TELKOMSEL', 'pulsa'], ['BY U', 'pulsa'],
-        ['XL', 'masaaktif'], ['PLN', 'pln']
+        ['PLN', 'pln']
     ];
     for (const [name, category] of operatorsSeed) {
         const exists = await dbGet(`SELECT id FROM operators WHERE name = ? AND category = ?`, [name, category]);
@@ -1428,6 +1453,11 @@ async function syncProdukDariProvider(manual) {
                dengan operator di daftar blokir TIDAK PERNAH dibuat lagi (kebal
                sync manual/otomatis/berulang). Toko web juga difilter di webkuota.js. */
             if (HAPUS_OP_HIT(String((mapped && mapped.operator) || ''))) { rep.skippedBlokir++; continue; }
+            /* 🟩 REQ-OWNER (2026-12-11 rev.5): kategori MASA AKTIF DIHAPUS —
+               baris provider mana pun yang dipetakan ke kategori 'masaaktif'
+               (mis. "+MASA AKTIF XL", "+MASA AKTIF TRI", dst.) TIDAK PERNAH
+               dibuat lagi (kebal sync manual/otomatis/berulang). */
+            if ((mapped && mapped.category) === 'masaaktif') { rep.skippedBlokir++; continue; }
             if (!code || cost <= 0) continue;
             const st = String(row.status || '1').trim();
             const ada = !!existing[code];
@@ -4230,7 +4260,6 @@ async function rkRouteMenu(ctx, txt) {
         case '🛒 Reseller': await rkResellerGuide(ctx); return true;
         case '📡 Beli Kuota': await rkShowOperatorMenu(ctx, 'kuota', 1); return true;
         case '📱 Beli Pulsa': await rkShowOperatorMenu(ctx, 'pulsa', 1); return true;
-        case '⏳ Masa Aktif': await rkShowOperatorMenu(ctx, 'masaaktif', 1); return true;
         case '🎮 TopUp Game': await rkShowOperatorMenu(ctx, 'game', 1); return true;
         case '⚡ Token PLN': await rkShowOperatorMenu(ctx, 'pln', 1); return true;
         case '👛 TopUp E-Wallet': await rkShowOperatorMenu(ctx, 'ewallet', 1); return true;
@@ -4256,7 +4285,7 @@ async function rkRouteMenu(ctx, txt) {
 const RK_KNOWN_TEXTS = new Set([
     ...Object.keys(RK_CBDATA),
     '💰 Cek Saldo', '🧾 Riwayat', '💳 TopUp Saldo', '🎁 Ajak Teman', '🛒 Reseller',
-    '📡 Beli Kuota', '📱 Beli Pulsa', '⏳ Masa Aktif', '🎮 TopUp Game', '⚡ Token PLN',
+    '📡 Beli Kuota', '📱 Beli Pulsa', '🎮 TopUp Game', '⚡ Token PLN',
     '👛 TopUp E-Wallet', '➡️ Next', '⬅️ Back', '⬅️ Prev', '⬅️ Kembali',
     '🛡️ Panel Admin', '🧩 Sewa Script Tunneling', '💼 Freelance Akun Gmail',
     '✍️ Masukan Nominal', '💰 Rp5.000', '💰 Rp10.000', '💰 Rp20.000', '💰 Rp50.000',

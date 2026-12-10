@@ -73,7 +73,10 @@ function rkMainKeyboardRows(isAdmin, page = 1) {
         [R('💰 Cek Saldo'), R('🧾 Riwayat')],
         [R('💳 TopUp Saldo', 'success'), R('🎁 Ajak Teman', 'success')],
         [R('🛒 Reseller'), R('📡 Beli Kuota')],
-        [R('📱 Beli Pulsa'), R('⏳ Masa Aktif')],
+        /* 🟩 REQ-OWNER (2026-12-11 rev.5): tombol "⏳ Masa Aktif" DIHAPUS dari
+           menu — kategori masaaktif dihapus permanen (produk masa aktif
+           per-operator tetap ada di kategori masing-masing). */
+        [R('📱 Beli Pulsa')],
         [R('➡️ Next')],
     ];
 }
