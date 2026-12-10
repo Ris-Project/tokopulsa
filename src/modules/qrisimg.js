@@ -21,6 +21,17 @@
 // ==========================================================
 
 const BG = require('./qris-anime-bg');
+// 🟩 2026-12-10: font bitmap utk teks dinamis (TOTAL BAYAR & BERLAKU
+//   SAMPAI digambar langsung ke gambar QRIS — permintaan owner).
+//   decodePng di-hoist (function declaration) -> aman dipanggil di sini.
+const FONT = require('./qris-font');
+let __fontPromise = null;
+function fontImage() {
+    if (!__fontPromise) {
+        __fontPromise = decodePng(Uint8Array.from(Buffer.from(FONT.pngBase64, 'base64')));
+    }
+    return __fontPromise;
+}
 
 // ---------- util stream ----------
 async function __inflate(u8) {
@@ -200,12 +211,88 @@ function pasteQr(bgData, bgW, qrImg, box) {
     if (!total || dark / total < 0.03) throw new Error('QR tidak valid (pixel gelap ' + (total ? Math.round(dark * 100 / total) : 0) + '%)');
 }
 
+// ---------- teks dinamis (TOTAL BAYAR & BERLAKU SAMPAI) ----------
+// 🟩 2026-12-10 (permintaan owner): total bayar & waktu expired
+//   otomatis "nempel" di gambar QRIS masing-masing pesanan.
+//   Teks digambar via font bitmap (qris-font.js), alpha blend —
+//   100% pure JS (tanpa canvas). info = { total, expiry } STRING
+//   jadi (sudah diformat pemanggil). info=null -> strip asli.
+
+// baris atas strip amber (deteksi: biru langit -> amber di kolom tengah)
+function stripTopRow(data, W) {
+    for (let y = 640; y < 780; y++) {
+        const o = (y * W + 640) * 4;
+        if (data[o + 2] < 150 && data[o] > 200) return y;
+    }
+    return 690;
+}
+
+// hapus teks strip lama: isi baris dgn lerp warna tepi kiri/kanan
+function fillStripRows(data, W, H, y0, y1) {
+    const sx0 = 25, sx1 = 1245, x0 = 40, x1 = 1240;
+    for (let y = y0; y < Math.min(y1, H); y++) {
+        const l = (y * W + sx0) * 4, r = (y * W + sx1) * 4;
+        for (let x = x0; x < x1; x++) {
+            const t = (x - x0) / (x1 - x0), o = (y * W + x) * 4;
+            for (let c = 0; c < 3; c++) data[o + c] = Math.round(data[l + c] * (1 - t) + data[r + c] * t);
+            data[o + 3] = 255;
+        }
+    }
+}
+
+// gambar satu baris teks (center di cx) dgn sprite font bitmap.
+// scale <1 utk memperkecil (nearest sampling) — dipakai agar 3
+// baris info muat rapi di strip 110px.
+function drawTextRGBA(data, W, H, text, cx, topY, color, fimg, scale) {
+    const s = scale || 1;
+    const glyphs = FONT.glyphs;
+    let total = 0;
+    for (const ch of text) {
+        const g = glyphs[ch] || glyphs[' '];
+        total += g.adv * s + 1;
+    }
+    total -= 1;
+    let x = Math.round(cx - total / 2);
+    const sw = fimg.width, sd = fimg.data;
+    for (const ch of text) {
+        const g = glyphs[ch];
+        if (g && g.w > 0) {
+            const sx0 = g.x + FONT.pad + g.dx, sy0 = FONT.pad + g.dy;
+            const dw = Math.max(1, Math.round(g.w * s)), dh = Math.max(1, Math.round(g.gh * s));
+            for (let py = 0; py < dh; py++) {
+                const dyy = Math.round(topY + g.dy * s) + py;
+                if (dyy < 0 || dyy >= H) continue;
+                const sy = Math.min(g.gh - 1, Math.floor(py / s));
+                const srow = (sy0 + sy) * sw;
+                const drow = dyy * W; /* baris dalam PIXEL */
+                for (let pxi = 0; pxi < dw; pxi++) {
+                    const pxX = x + Math.round(g.dx * s) + pxi;
+                    if (pxX < 0 || pxX >= W) continue;
+                    const sxx = Math.min(g.w - 1, Math.floor(pxi / s));
+                    const so = (srow + sx0 + sxx) * 4;
+                    const a = sd[so + 3] / 255;
+                    if (a < 0.04) continue;
+                    const doo = (drow + pxX) * 4; /* byte offset RGBA */
+                    for (let c = 0; c < 3; c++) {
+                        data[doo + c] = Math.round(sd[so + c] / 255 * color[c] * a + data[doo + c] * (1 - a));
+                    }
+                    data[doo + 3] = 255;
+                }
+            }
+        }
+        x += Math.round(g ? g.adv * s : 12) + 1;
+    }
+}
+
 // ---------- komposisi utama ----------
 // 🟩 2026-12-10: bgMod OPSIONAL — pemanggil bisa menyuplai template lain.
 //   Default (tanpa argumen): TokoPulsa (qris-anime-bg.js) — dipakai web
 //   (qris-image) & bot PPOB. Bot buyer menyuplai qris-anime-bg-buyer.js
 //   (logo BeliGmailBot) sesuai permintaan owner.
-async function composeAnimePage(qrPngBytes, bgMod) {
+// 🟩 info OPSIONAL { total, expiry } — teks dinamis di strip bawah
+//   (TOTAL BAYAR & BERLAKU SAMPAI, digambar runtime per pesanan).
+//   Tanpa info -> strip template apa adanya (teks default 15 menit).
+async function composeAnimePage(qrPngBytes, bgMod, info) {
     const bgc = bgMod || BG;
     const t0 = Date.now();
     const bgBytes = Uint8Array.from(Buffer.from(bgc.pngBase64, 'base64'));
@@ -214,6 +301,21 @@ async function composeAnimePage(qrPngBytes, bgMod) {
     const qr = await decodePng(qrPngBytes);
     if (qr.width < 40 || qr.height < 40) throw new Error('QR terlalu kecil');
     pasteQr(bg.data, bg.width, qr, bgc.qrBox);
+    if (info && (info.total || info.expiry)) {
+        const top = stripTopRow(bg.data, bg.width);
+        fillStripRows(bg.data, bg.width, bg.height, top + 5, bg.height - 2);
+        const fi = await fontImage();
+        const RED = [198, 40, 0], DARK = [55, 71, 79];
+        /* skala 0.8: 3 baris (tinggi teks ~24px) muat rapi di strip 110px */
+        drawTextRGBA(bg.data, bg.width, bg.height,
+            'TOTAL BAYAR: ' + (info.total || ''), 640, top + 0, RED, fi, 0.8);
+        if (info.expiry) {
+            drawTextRGBA(bg.data, bg.width, bg.height,
+                'BERLAKU SAMPAI ' + info.expiry, 640, top + 33, DARK, fi, 0.8);
+        }
+        drawTextRGBA(bg.data, bg.width, bg.height,
+            'BAYAR HARUS SESUAI NOMINAL TOTAL', 640, top + 65, DARK, fi, 0.8);
+    }
     const png = await encodePngRgb(bg.width, bg.height, bg.data);
     console.log('🎨 [QRIS-ANIME] komposit ' + bg.width + 'x' + bg.height +
         ' selesai ' + (Date.now() - t0) + 'ms, PNG ' + png.length + ' bytes');

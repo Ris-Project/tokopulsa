@@ -1947,10 +1947,16 @@ module.exports = function initWebKuota(CTX) {
                 if (!imgUser || imgUser.blocked) return json({ ok: false, error: 'Sesi berakhir. Silakan masuk kembali.' }, 401);
                 const oid = parseInt(String(route.slice('qris-image/'.length)).replace(/\.png$/i, ''), 10);
                 if (!oid) return json({ ok: false, error: 'ID pesanan tidak valid' }, 400);
-                const ord = await dbGet(`SELECT id, user_id, qris_string FROM web_orders WHERE id = ?`, [oid]);
+                const ord = await dbGet(`SELECT id, user_id, qris_string, total, expires_at FROM web_orders WHERE id = ?`, [oid]);
                 if (!ord || ord.user_id !== imgUser.id) return json({ ok: false, error: 'Pesanan tidak ditemukan' }, 404);
                 if (!ord.qris_string) return json({ ok: false, error: 'QRIS belum tersedia untuk pesanan ini' }, 404);
                 const imgHdrs = { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' };
+                /* 🟩 2026-12-10: TOTAL BAYAR & BERLAKU SAMPAI otomatis dicetak
+                   ke strip gambar QRIS (permintaan owner). Format WIB manual
+                   (workforce worker = UTC, +7 jam). */
+                const __qrisRp = (n) => { n = Math.round(Number(n) || 0); let s = String(n), o = ''; while (s.length > 3) { o = '.' + s.slice(-3) + o; s = s.slice(0, -3); } return 'Rp ' + (s + o); };
+                const __qrisWib = (ms) => { const t = Number(ms); if (!t) return ''; const d = new Date(t + 7 * 3600 * 1000); const p = (x) => String(x).padStart(2, '0'); return p(d.getUTCDate()) + '-' + p(d.getUTCMonth() + 1) + '-' + d.getUTCFullYear() + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ' WIB'; };
+                const __ordInfo = { total: __qrisRp(ord.total), expiry: __qrisWib(ord.expires_at) };
                 try {
                     // SAMA dengan bot PPOB (depositppob.js): QR 560px ECC-H →
                     // halaman payment berlogo via composeAnimePage().
@@ -1958,7 +1964,7 @@ module.exports = function initWebKuota(CTX) {
                     if (!r.ok) throw new Error('qrserver HTTP ' + r.status);
                     const ct = String(r.headers.get('content-type') || '');
                     if (ct.indexOf('image') === -1) throw new Error('bukan gambar: ' + ct);
-                    const page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(await r.arrayBuffer()));
+                    const page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(await r.arrayBuffer()), null, __ordInfo);
                     return new Response(Buffer.from(page), { headers: imgHdrs });
                 } catch (eImg) {
                     // Fallback: QR polos (perilaku lama) — pembayaran tidak pernah

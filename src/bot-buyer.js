@@ -1172,7 +1172,9 @@ bot.action(/^topup_pay_tsp_(\d+)$/, async (ctx) => {
 //   • data URL "data:image/png;base64,...." -> decode & kirim buffer
 //   • URL https://... (qr_image_url APIQris) -> kirim by URL
 //   • string EMV QRIS (qr_content / fallback) -> generate QR lokal
-async function sendApiqrisQrisImage(chatId, qrImage, caption, extra = {}, qrString = '') {
+async function sendApiqrisQrisImage(chatId, qrImage, caption, extra = {}, qrString = '', info = null) {
+    /* 🟩 2026-12-10: info = { total, expiry } (string jadi) — ditulis
+       otomatis ke strip gambar QRIS (TOTAL BAYAR & BERLAKU SAMPAI). */
     // 🟩 FIX-QRIS-CERAH: samakan dgn bot PPOB — QR dibalut template
     //   PAYMENT BRIGHT LANDSCAPE (modules/qrisimg.js + qris-anime-bg.js).
     //   Prioritas sumber QR: qrString (dibuat lokal via QRCode, ECC-H 560px,
@@ -1206,7 +1208,8 @@ async function sendApiqrisQrisImage(chatId, qrImage, caption, extra = {}, qrStri
             try {
                 // 🟩 2026-12-10: buyer pakai template SENDIRI — logo BeliGmailBot
                 // (qris-anime-bg-buyer.js), bukan TokoPulsa. Permintaan owner.
-                const __page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(qrBuf), require('./modules/qris-anime-bg-buyer'));
+                // info (total/expiry) ikut digambar ke strip gambar.
+                const __page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(qrBuf), require('./modules/qris-anime-bg-buyer'), info || null);
                 return await bot.telegram.sendPhoto(chatId, { source: Buffer.from(__page), filename: 'qris-payment.png' }, { caption, parse_mode: 'HTML', ...extra });
             } catch (eTem) {
                 console.log('⚠️ [QRIS-CERAH] template gagal (buyer):', (eTem && eTem.message) || eTem);
@@ -1232,7 +1235,7 @@ async function sendApiqrisQrisImage(chatId, qrImage, caption, extra = {}, qrStri
         }
         // fallback: string EMV QRIS (qris_content APIQris) -> gambar QR lokal
         const emv = qrString || qrImage;
-        return await sendQrisImage(chatId, String(emv || ''), caption, extra);
+        return await sendQrisImage(chatId, String(emv || ''), caption, extra, info);
     } catch (e) {
         return await bot.telegram.sendMessage(chatId, `${caption}\n\n🔗 QRIS: ${escapeHtml(String(qrString || qrImage || '').slice(0, 120))}`, { parse_mode: 'HTML', ...extra });
     }
@@ -1765,7 +1768,8 @@ async function topupViaApiqris(ctx, amount) {
         [Markup.button.callback('❌ Batalkan Tagihan', `topup_cancel_${topupId}`)],
         [Markup.button.callback('🔙 Kembali ke Menu Utama', 'send_main_menu')],
     ]);
-    const qrMsg = await sendApiqrisQrisImage(userId, res.qrImage, caption, { reply_markup: kb.reply_markup }, res.qrString).catch(() => null);
+    // 🟩 2026-12-10: kirim info total & kedaluwarsa -> dicetak di gambar QRIS
+    const qrMsg = await sendApiqrisQrisImage(userId, res.qrImage, caption, { reply_markup: kb.reply_markup }, res.qrString, { total: aqFmtRp(finalAmount), expiry: aqFmtWIB(Date.now() + QR_EXPIRY_MINUTES * 60000) }).catch(() => null);
     if (qrMsg && qrMsg.message_id) {
         db.prepare(`UPDATE saldo_topups SET qr_message_id = ? WHERE id = ?`).run(qrMsg.message_id, topupId);
     }
@@ -3620,7 +3624,7 @@ async function notifChannelAdminGmail(purchase, buyer, qty, emails) {
     } catch (e) { console.log("[Notif Admin Gmail] Gagal:", e.message); }
 }
 
-async function sendQrisImage(chatId, qrString, caption, extra = {}) {
+async function sendQrisImage(chatId, qrString, caption, extra = {}, info = null) {
     try {
         // 🟩 FIX-QRIS-CERAH: QR 560px ECC-H dibalut template PAYMENT BRIGHT
         //   LANDSCAPE (sama dgn bot PPOB). Gagal template -> QR polos.
@@ -3630,7 +3634,8 @@ async function sendQrisImage(chatId, qrString, caption, extra = {}) {
         const finalCaption = caption;
         try {
             // 🟩 2026-12-10: template buyer sendiri (logo BeliGmailBot) — lihat catatan di atas.
-            const __page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(qrBuffer), require('./modules/qris-anime-bg-buyer'));
+            //   info (total/expiry) digambar ke strip gambar bila tersedia.
+            const __page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(qrBuffer), require('./modules/qris-anime-bg-buyer'), info || null);
             return await bot.telegram.sendPhoto(chatId, { source: Buffer.from(__page), filename: 'qris-payment.png' }, { caption: finalCaption, parse_mode: 'HTML', ...extra });
         } catch (eTem) {
             console.log('⚠️ [QRIS-CERAH] template gagal (buyer, QR polos):', (eTem && eTem.message) || eTem);
@@ -3991,9 +3996,10 @@ async function processPurchase(ctx, qty, forceMethod = null) {
             userActiveMsg.delete(userId);
         }
 
+        // 🟩 2026-12-10: info total & kedaluwarsa -> dicetak di gambar QRIS
         const qrMsg = await sendApiqrisQrisImage(userId, qrisImage, caption, {
             reply_markup: inlineCancelKeyboard.reply_markup
-        }, tspRes.qrString);
+        }, tspRes.qrString, { total: aqFmtRp(finalAmount), expiry: aqFmtWIB(Date.now() + QR_EXPIRY_MINUTES * 60000) });
 
         db.prepare(`UPDATE gmail_purchases SET qr_message_id = ?, button_message_id = ? WHERE id = ?`)
             .run(qrMsg.message_id, qrMsg.message_id, purchaseId);

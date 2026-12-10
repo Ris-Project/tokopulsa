@@ -297,7 +297,11 @@ async function processDeposit(ctx, amount) {
             if (!__r.ok) throw new Error('qrserver HTTP ' + __r.status);
             const __ct = String(__r.headers.get('content-type') || '');
             if (__ct.indexOf('image') === -1) throw new Error('bukan gambar: ' + __ct);
-            const __page = await require('./qrisimg').composeAnimePage(new Uint8Array(await __r.arrayBuffer()));
+            // 🟩 2026-12-10: TOTAL BAYAR & BERLAKU SAMPAI otomatis "nempel"
+            //   di gambar QRIS (strip bawah) — sesuai permintaan owner.
+            const __qrisRp = (n) => { n = Math.round(Number(n) || 0); let s = String(n), o = ''; while (s.length > 3) { o = '.' + s.slice(-3) + o; s = s.slice(0, -3); } return 'Rp ' + (s + o); };
+            const __qrisWib = (ms) => { const t = Number(ms); if (!t) return ''; const d = new Date(t + 7 * 3600 * 1000); const p = (x) => String(x).padStart(2, '0'); return p(d.getUTCDate()) + '-' + p(d.getUTCMonth() + 1) + '-' + d.getUTCFullYear() + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ' WIB'; };
+            const __page = await require('./qrisimg').composeAnimePage(new Uint8Array(await __r.arrayBuffer()), null, { total: __qrisRp(finalTotal), expiry: __qrisWib(expiresAt) });
             qrMsg = await ctx.replyWithPhoto({ source: Buffer.from(__page), filename: 'qris-payment.png' }, { caption: caption, parse_mode: 'HTML', reply_markup: { inline_keyboard: qrKb } });
         } catch (eAnime) {
             console.log('⚠️ [QRIS-ANIME] fallback ke QR polos:', (eAnime && eAnime.message) || eAnime);
