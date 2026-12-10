@@ -2410,16 +2410,15 @@ main{flex:1;padding:0 14px;min-height:320px}
 .sect{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px}
 .sect h2{font-size:15.5px;font-weight:800;margin-bottom:0}
 .pill{border:1.5px solid var(--t3);color:var(--t3);font-size:10px;font-weight:800;padding:4px 10px;border-radius:99px;letter-spacing:.4px}
-/* 🟩 REVISI 3.0: gap dirapatkan (18->14px baris, 8->6px kolom) — grid kompak
-   ala referensi foto owner, Beranda tidak banyak kebawah. */
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;padding:2px 0 6px;justify-items:center}
+/* 🟩 REVISI 3.2 (v9.95) — REQ-OWNER: "perbaris 5 jangan 4" — grid makin kompak. */
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px 5px;padding:2px 0 6px;justify-items:center}
 .tile{display:flex;flex-direction:column;align-items:center;cursor:pointer;min-width:0}
 .tile:active{transform:scale(.96)}
 .tb{width:58px;height:58px;border-radius:18px;background:linear-gradient(140deg,var(--tile-a,#e9f5ee),var(--tile-b,#d0ebdc));display:flex;align-items:center;justify-content:center;color:var(--tile-fg,var(--t3));box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 3px 8px rgba(13,110,100,.12)}
 .btx{min-width:32px;height:26px;padding:0 6px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;letter-spacing:.3px}
 /* label tile: warna dari tema (--tile-lab) + rapi: max 2 baris dgn tinggi baris
    tetap supaya semua baris grid sejajar rata (tidak ada label menjulur). */
-.tl{font-size:11px;font-weight:700;color:var(--tile-lab,var(--txt));margin-top:5px;text-align:center;line-height:1.25;max-width:82px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tl{font-size:11px;font-weight:700;color:var(--tile-lab,var(--txt));margin-top:5px;text-align:center;line-height:1.25;max-width:76px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .card{background:var(--card);border-radius:16px;padding:15px;margin-top:12px;box-shadow:0 2px 10px rgba(10,80,70,.06)}
 h2{font-size:15.5px;margin-bottom:8px;font-weight:800}
 .mut{color:var(--mut);font-size:12.5px;line-height:1.55}
