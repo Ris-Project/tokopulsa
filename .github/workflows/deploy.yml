@@ -1,0 +1,57 @@
+name: Deploy Bot ke Cloudflare Workers
+
+on:
+  push:
+    branches: [main, master]
+    # 🗄️ JANGAN redeploy hanya karena bot menyimpan databaseglobal.json
+    #   (sinkron DB global menulis file ini berkala — tanpa paths-ignore
+    #   setiap push sinkron memicu deploy ulang = loop).
+    paths-ignore:
+      - 'databaseglobal.json'
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      # 🟩 FIX: WAJIB regenerasi bundle sebelum deploy!
+      # Worker menjalankan kode dari shims/bundled-files.js (snapshot base64
+      # seluruh src/). Tanpa langkah ini, perubahan di src/ (bot-buyer.js,
+      # qris-anime-bg.js, styleppob.js, dll) TIDAK PERNAH ikut ter-deploy —
+      # worker terus memakai snapshot lama yang ter-commit di repo.
+      - name: Regenerasi bundle (src/ -> shims/bundled-files.js)
+        run: node scripts/generate-bundled.js
+
+      - name: Deploy ke Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          
+
+      - name: Pasang webhook Telegram (2 bot)
+        env:
+          WEBHOOK_URL: ${{ vars.WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ vars.WEBHOOK_SECRET }}
+        run: |
+          BASE="${WEBHOOK_URL:-$WORKERS_DEV_URL}"
+          if [ -z "$BASE" ]; then
+            echo "WEBHOOK_URL belum di-set di GitHub Variables — webhook akan dipasang otomatis oleh cron per menit atau saat kamu buka https://<worker-url>/setup?secret=<WEBHOOK_SECRET>"
+            exit 0
+          fi
+          BASE="${BASE%/}"
+          echo "Setup webhook ke ${BASE}/setup?secret=<hidden>"
+          curl -s -m 60 "${BASE}/setup?secret=${WEBHOOK_SECRET}&base=${BASE}" || true
