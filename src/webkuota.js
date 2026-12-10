@@ -2410,6 +2410,12 @@ main{flex:1;padding:0 14px;min-height:320px}
 .sect{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px}
 .sect h2{font-size:15.5px;font-weight:800;margin-bottom:0}
 .pill{border:1.5px solid var(--t3);color:var(--t3);font-size:10px;font-weight:800;padding:4px 10px;border-radius:99px;letter-spacing:.4px}
+/* 🟩 REVISI 3.3 (v9.96) — pemisah garis berlabel antar grup kategori di Beranda:
+   label kecil + badge jumlah + garis tipis memudar (beda dgn .sect lama). */
+.sdiv{display:flex;align-items:center;gap:9px;margin:16px 2px 9px}
+.sdiv .sdl{font-size:13.5px;font-weight:800;white-space:nowrap}
+.sdiv .sdn{background:var(--t3);color:#fff;font-size:9.5px;font-weight:800;min-width:20px;padding:2.5px 7px;border-radius:99px;text-align:center;letter-spacing:.3px}
+.sdiv .sdline{flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--line) 0%,var(--line) 55%,transparent 100%);min-width:26px}
 /* 🟩 REVISI 3.2 (v9.95) — REQ-OWNER: "perbaris 5 jangan 4" — grid makin kompak. */
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px 5px;padding:2px 0 6px;justify-items:center}
 .tile{display:flex;flex-direction:column;align-items:center;cursor:pointer;min-width:0}
@@ -3149,55 +3155,39 @@ function renderHome(){
   quick+='</div>';
   h+=quick;
   h+='<div class="ban" id="ban">'+renderBanner()+'</div>';
-  /* 🟩 REVISI 3.0 (v9.93) — REQ-OWNER (2026-12-11): "rapihkan kaya foto, agar
-     tidak banyak kebawah". Dulu (REVISI 2.0 v9.64) tiap kategori punya SECTION
-     sendiri — operator telko muncul BERULANG di Pulsa, Kuota & Masa Aktif
-     (38 tile + 6 judul section) sehingga Beranda panjang ke bawah.
-     SEKARANG: SEMUA tile operator ditata di SATU grid kompak 4 kolom (pola
-     foto owner): operator yang muncul di banyak kategori hanya ditampilkan
-     SEKALI (kemunculan pertama), tanpa judul per kategori. Klik tile = buka
-     kategori utama operator tsb (openCat ci,oi) — pindah kategori tetap mudah
-     lewat chip di halaman Toko & baris quick-action di atas. */
-  /* 🟩 REVISI 3.1 (v9.94) — REQ-OWNER (2026-12-11): "yang di halamannya kuota,
-     jangan pulsa". Tile operator telko di Beranda kini MEMBUKA HALAMAN KUOTA
-     (bukan Pulsa) untuk operator yang tersedia di kategori kuota — bisnis
-     utama toko. Operator yang tidak ada di kuota tetap membuka kategori
-     kemunculan pertamanya (e-Wallet, PLN, game, masa aktif, dst). */
-  var seenOp={}, tileData=[];
+  /* 🟩 REVISI 3.0 (v9.93): semua tile dalam SATU grid kompak tanpa judul
+     kategori. 🟩 REVISI 3.1 (v9.94): tile telko di-override membuka KUOTA. */
+  /* 🟩 REVISI 3.3 (v9.96) — REQ-OWNER (2026-12-11): "sekarang pake garis, misal
+     Pulsa, agar tidak pusing & terpusat — diberi tanda garis seperti
+     sebelumnya tapi beda". Grid kompak 5 kolom DIPERTAHANKAN, tapi tile
+     dikelompokkan per kategori dengan PEMISAH GARIS berlabel (Pulsa, Kuota,
+     e-Wallet, PLN, Games, Masa Aktif): label kecil + badge jumlah operator +
+     garis tipis memudar — BEDA dari section lama (tanpa kartu/judul besar).
+     Tile di grup KUOTA otomatis membuka kategori Kuota — permintaan v9.94
+     ("kuota jangan pulsa") kini terpenuhi secara alami lewat grup; override
+     klik v9.94 DIHAPUS karena label grup = tujuan klik (tidak mengecoh). */
+  var pillH='<span class="pill">'+(cfg&&cfg.promo&&cfg.promo.enabled?'PROMO AKTIF':'TERLARIS')+'</span>';
+  var firstS=true;
   for(var s0=0;s0<OC.length;s0++){
     var catS=OC[s0];if(!catS)continue;
     var opsS=catS.operators||[];
     if(!opsS.length)continue; /* kategori tanpa operator = tanpa produk -> skip */
+    var seenC={},gT='',cntC=0;
     for(var s1=0;s1<opsS.length;s1++){
       var opS=opsS[s1];
       var nmK=String(opS.name||'').toUpperCase().replace(/\s+/g,' ').trim();
-      if(!nmK||seenOp[nmK])continue; /* duplikat lintas kategori -> sekali saja */
-      seenOp[nmK]=1;
-      tileData.push({nm:nmK, name:String(opS.name||''), ci:s0, oi:s1});
+      if(!nmK||seenC[nmK])continue; /* duplikat nama dalam kategori -> sekali saja */
+      seenC[nmK]=1;cntC++;
+      var brS=opBrand(String(opS.name||''));
+      /* logo ASLI operator; fallback badge utk operator tak dikenal */
+      var opSIc=brS.img?'<img class="opimg" src="'+brS.img+'" alt="'+esc(String(opS.name||''))+'">':'<span class="btx" style="background:'+brS.bg+';color:'+brS.fg+'">'+esc(brS.tx)+'</span>';
+      gT+='<div class="tile" onclick="openCat('+s0+','+s1+')"><div class="tb'+(brS.img?' optb':'')+'">'+opSIc+'</div><div class="tl">'+esc(String(opS.name||''))+'</div></div>';
     }
+    if(!gT)continue;
+    /* garis pemisah berlabel: [Kategori] [jumlah] ——————— (pill promo di grup pertama) */
+    h+='<div class="sdiv"><span class="sdl">'+esc(shortCat(catS))+'</span><span class="sdn">'+cntC+'</span><span class="sdline"></span>'+(firstS?pillH:'')+'</div><div class="grid">'+gT+'</div>';
+    firstS=false;
   }
-  /* 🟩 REVISI 3.1: override target klik -> KUOTA utk operator yg tersedia di
-     kategori kuota (posisi tile di grid tetap — hanya tujuan klik yg berubah). */
-  for(var k0=0;k0<OC.length;k0++){
-    if(!OC[k0]||OC[k0].category!=='kuota')continue;
-    var opsK=OC[k0].operators||[];
-    for(var k1=0;k1<opsK.length;k1++){
-      var nmQ=String(opsK[k1].name||'').toUpperCase().replace(/\s+/g,' ').trim();
-      if(!nmQ)continue;
-      for(var t0=0;t0<tileData.length;t0++){
-        if(tileData[t0].nm===nmQ){tileData[t0].ci=k0;tileData[t0].oi=k1;break}
-      }
-    }
-  }
-  var tS='';
-  for(var t1=0;t1<tileData.length;t1++){
-    var td=tileData[t1];
-    var brT=opBrand(td.name);
-    /* logo ASLI operator; fallback badge utk operator tak dikenal */
-    var opTIc=brT.img?'<img class="opimg" src="'+brT.img+'" alt="'+esc(td.name)+'">':'<span class="btx" style="background:'+brT.bg+';color:'+brT.fg+'">'+esc(brT.tx)+'</span>';
-    tS+='<div class="tile" onclick="openCat('+td.ci+','+td.oi+')"><div class="tb'+(brT.img?' optb':'')+'">'+opTIc+'</div><div class="tl">'+esc(td.name)+'</div></div>';
-  }
-  if(tS)h+='<div class="sect"><h2>Semua Layanan</h2><span class="pill">'+(cfg&&cfg.promo&&cfg.promo.enabled?'PROMO AKTIF':'TERLARIS')+'</span></div><div class="grid">'+tS+'</div>';
   /* 🟩 REQ-OWNER (2026-12-04): grid Kemitraan (LAYANAN) DIHAPUS dari Beranda
      atas permintaan owner — sebelumnya hanya berisi tile "Top Up Saldo".
      Top Up Saldo tetap tersedia lewat tombol "+ Top Up" di kartu saldo
