@@ -3369,7 +3369,7 @@ function csWaLink(){
   var t='halo admin cs tokopulsa 👋\\n'
        +'saya ingin bertanya, apakah admin sedang online?\\n\\n'
        +'🕒 '+csWaktuLengkap();
-  return 'https://wa.me/6287745148443?text='+encodeURIComponent(t);
+  return 'https://wa.me/6285888801241?text='+encodeURIComponent(t);
 }
 function renderInfo(){
   updGreet();
@@ -3400,7 +3400,7 @@ function renderInfo(){
      "halo admin cs tokopulsa 👋 / saya ingin bertanya, apakah admin sedang
      online?" + stempel hari/tanggal/waktu WIB. Link dibangun SAAT DITEKAN
      lewat csWaLink() (lihat global di atas) agar jam selalu segar. */
-  h+='<div class="card"><h2>Butuh Bantuan?</h2><p class="mut">Ada kendala order, pembayaran, atau garansi? CS online setiap hari — chat langsung dari web atau lewat WhatsApp.</p><button class="btn" onclick="openCsChat()">💬 Live Chat CS (Web)</button><a class="btn ghost" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);text-decoration:none" href="https://wa.me/6287745148443" onclick="this.href=csWaLink()" target="_blank" rel="noopener">💬 Hubungi CS via WhatsApp</a><a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9ccJkCHDyj8NJovL3l" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a></div>';
+  h+='<div class="card"><h2>Butuh Bantuan?</h2><p class="mut">Ada kendala order, pembayaran, atau garansi? CS online setiap hari — chat langsung dari web atau lewat WhatsApp.</p><button class="btn" onclick="openCsChat()">💬 Live Chat CS (Web)</button><a class="btn ghost" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);text-decoration:none" href="https://wa.me/6285888801241" onclick="this.href=csWaLink()" target="_blank" rel="noopener">💬 Hubungi CS via WhatsApp</a><a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9E5xuElagoMgEjRo02" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a></div>';
   $('main').innerHTML=h;
   loadInfoFeed();
   window.scrollTo(0,0);
