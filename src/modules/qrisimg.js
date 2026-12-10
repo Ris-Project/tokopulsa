@@ -201,14 +201,19 @@ function pasteQr(bgData, bgW, qrImg, box) {
 }
 
 // ---------- komposisi utama ----------
-async function composeAnimePage(qrPngBytes) {
+// 🟩 2026-12-10: bgMod OPSIONAL — pemanggil bisa menyuplai template lain.
+//   Default (tanpa argumen): TokoPulsa (qris-anime-bg.js) — dipakai web
+//   (qris-image) & bot PPOB. Bot buyer menyuplai qris-anime-bg-buyer.js
+//   (logo BeliGmailBot) sesuai permintaan owner.
+async function composeAnimePage(qrPngBytes, bgMod) {
+    const bgc = bgMod || BG;
     const t0 = Date.now();
-    const bgBytes = Uint8Array.from(Buffer.from(BG.pngBase64, 'base64'));
+    const bgBytes = Uint8Array.from(Buffer.from(bgc.pngBase64, 'base64'));
     const bg = await decodePng(bgBytes);
-    if (bg.width !== BG.w || bg.height !== BG.h) throw new Error('ukuran template tidak cocok');
+    if (bg.width !== bgc.w || bg.height !== bgc.h) throw new Error('ukuran template tidak cocok');
     const qr = await decodePng(qrPngBytes);
     if (qr.width < 40 || qr.height < 40) throw new Error('QR terlalu kecil');
-    pasteQr(bg.data, bg.width, qr, BG.qrBox);
+    pasteQr(bg.data, bg.width, qr, bgc.qrBox);
     const png = await encodePngRgb(bg.width, bg.height, bg.data);
     console.log('🎨 [QRIS-ANIME] komposit ' + bg.width + 'x' + bg.height +
         ' selesai ' + (Date.now() - t0) + 'ms, PNG ' + png.length + ' bytes');

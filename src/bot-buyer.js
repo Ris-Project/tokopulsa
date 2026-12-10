@@ -1204,7 +1204,9 @@ async function sendApiqrisQrisImage(chatId, qrImage, caption, extra = {}, qrStri
         }
         if (qrBuf) {
             try {
-                const __page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(qrBuf));
+                // 🟩 2026-12-10: buyer pakai template SENDIRI — logo BeliGmailBot
+                // (qris-anime-bg-buyer.js), bukan TokoPulsa. Permintaan owner.
+                const __page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(qrBuf), require('./modules/qris-anime-bg-buyer'));
                 return await bot.telegram.sendPhoto(chatId, { source: Buffer.from(__page), filename: 'qris-payment.png' }, { caption, parse_mode: 'HTML', ...extra });
             } catch (eTem) {
                 console.log('⚠️ [QRIS-CERAH] template gagal (buyer):', (eTem && eTem.message) || eTem);
@@ -3627,7 +3629,8 @@ async function sendQrisImage(chatId, qrString, caption, extra = {}) {
         });
         const finalCaption = caption;
         try {
-            const __page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(qrBuffer));
+            // 🟩 2026-12-10: template buyer sendiri (logo BeliGmailBot) — lihat catatan di atas.
+            const __page = await require('./modules/qrisimg').composeAnimePage(new Uint8Array(qrBuffer), require('./modules/qris-anime-bg-buyer'));
             return await bot.telegram.sendPhoto(chatId, { source: Buffer.from(__page), filename: 'qris-payment.png' }, { caption: finalCaption, parse_mode: 'HTML', ...extra });
         } catch (eTem) {
             console.log('⚠️ [QRIS-CERAH] template gagal (buyer, QR polos):', (eTem && eTem.message) || eTem);
