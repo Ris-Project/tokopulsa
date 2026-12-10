@@ -93,11 +93,10 @@ module.exports = function initWebKuota(CTX) {
     //   Telegram, gelembung pesan dengan jumlah views + jam. Terhubung LIVE
     //   via GET /api/tginfo (blok TG_CHANNEL di bawah, sebelum ROUTER UTAMA).
 
-    // 🟩 REQ-APK (2026-12-03 v3.1): download APK Tokopulsa dari web (GET /apk).
-    //   Modul singleton (globalThis.__APKFILE_MOD) — APK disimpan di folder
-    //   apk/ repo GitHub (bukan di bundle worker) & diambil via GitHub API,
-    //   token/config sama dengan sinkron database (lihat modules/apkfile.js).
-    const __APK_MOD = require('./modules/apkfile')();
+    // 🟩 REQ-OWNER (2026-12-11): fitur DOWNLOAD APK DIHAPUS dari web & bot —
+    //   diganti tombol "Install App" (PWA add-to-homescreen) di tab Info.
+    //   (modules/apkfile.js tetap ada di repo sbg kode mati agar registry
+    //   modul bot-ppob.js tidak rusak — tidak lagi dirujuk UI mana pun.)
 
     // 🟩 TEMA-WEB v1: 30 TEMA TAMPILAN HALAMAN WEB (10 polosan + 10 anime
     //   transparan + 10 cewek cantik transparan) — diatur 100% lewat BOT
@@ -1961,44 +1960,9 @@ module.exports = function initWebKuota(CTX) {
                 return new Response(__bytes, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' } });
             }
 
-            // ---------- DOWNLOAD APK TOKOPULSA (🟩 REQ-APK 2026-12-03 v3.1) ----------
-            // Publik (tanpa login) — tombolnya ada di tab "Info & Bantuan" web.
-            // Bytes APK diambil dari folder apk/ repo GitHub via modules/apkfile.js
-            // (dengan cache 10 menit — tidak membebani worker & tidak menambah
-            // ukuran bundle). Alias: /apk, /download-apk, /webkuota/apk.
-            if (method === 'GET' && (pathname === '/apk' || pathname === '/download-apk' || pathname === '/webkuota/apk')) {
-                // 🟩 REQ-APK v3.1.1: SEMUA respons gagal dikirim sebagai HALAMAN HTML
-                //   (bukan JSON) — dulu JSON membuat browser menyimpan "apk.json"
-                //   dan user mengira download-nya rusak.
-                const apkErrPage = (pesan, kode) => html(
-                    '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">' +
-                    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-                    '<title>APK belum bisa diunduh</title></head>' +
-                    '<body style="font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px">' +
-                    '<div style="max-width:420px;text-align:center">' +
-                    '<div style="font-size:52px">📱</div>' +
-                    '<h1 style="font-size:20px;margin:12px 0 8px">APK belum bisa diunduh</h1>' +
-                    '<p style="color:#94a3b8;font-size:14px;line-height:1.7">' + escapeHtml(pesan) + '</p>' +
-                    '<p style="margin-top:14px"><a href="/" style="display:inline-block;padding:10px 20px;border-radius:12px;background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;text-decoration:none;font-weight:600">← Kembali ke Toko</a></p>' +
-                    '</div></body></html>', kode);
-                const ipApk = getClientIp(request);
-                if (!rateLimit(ipApk, 'apk', 30, 60000)) return apkErrPage('Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi (maks 30 unduhan/menit).', 429);
-                const __apkR = await __APK_MOD.fetchBytes();
-                if (!__apkR.ok || !__apkR.buf) {
-                    console.error(__WK_TAG, 'download APK gagal:', __apkR.error || 'tanpa detail');
-                    return apkErrPage('File APK belum tersedia saat ini (' + (__apkR.error || 'gagal memuat') + '). Coba lagi beberapa menit lagi — bila masih gagal hubungi CS.', 502);
-                }
-                return new Response(__apkR.buf, {
-                    status: 200,
-                    headers: {
-                        'Content-Type': 'application/vnd.android.package-archive',
-                        'Content-Disposition': 'attachment; filename="' + __apkR.info.name + '"',
-                        'Content-Length': String(__apkR.buf.length),
-                        'Cache-Control': 'public, max-age=300',
-                        'X-Content-Type-Options': 'nosniff',
-                    },
-                });
-            }
+            // ---------- DOWNLOAD APK DIHAPUS (🟩 REQ-OWNER 2026-12-11) ----------
+            // Route /apk, /download-apk & /webkuota/apk dihapus — download APK
+            // diganti tombol "Install App" (PWA) di tab Info halaman web.
 
             // API JSON: di root ("/api/...") dan di bawah alias lama ("/webkuota/api/...").
             const wkBase = (pathname === '/' || pathname.startsWith('/api/')) ? '' : '/webkuota';
@@ -2024,8 +1988,6 @@ module.exports = function initWebKuota(CTX) {
                     topup_min: cfg.topupMin,
                     topup_max: cfg.topupMax,
                     expired_minutes: cfg.expiredMin,
-                    // 🟩 REQ-APK: info APK utk tombol download (tab Info & Bantuan)
-                    apk: __APK_MOD.quickInfo(),
                 });
             }
 
@@ -2938,6 +2900,32 @@ function appRefresh(silent){
     }else{renderAuth();done()}
   });
 }
+/* 🟩 INSTALL APP (2026-12-11) — REQ-OWNER: tombol "Install App" di tab Info
+   menggantikan Download APK yang dihapus. Chrome/Android: memakai event
+   beforeinstallprompt (dialog install bawaan browser, satu tap). iPhone &
+   browser tanpa dukungan: tampil panduan manual sesuai perangkat. Bila
+   aplikasi sudah terpasang (mode standalone) kartu berubah jadi status ✅. */
+var __instPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard()});
+window.addEventListener('appinstalled',function(){__instPrompt=null;toast('Aplikasi berhasil terpasang di layar utama!',true);updInstCard()});
+function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
+function updInstCard(){
+  var btn=$('instBtn'),hint=$('instHint');if(!btn||!hint)return;
+  if(isStandalone()){btn.style.display='none';hint.innerHTML='✅ Aplikasi sudah terpasang — buka dari ikon di layar utama HP.';return}
+  if(__instPrompt){btn.style.display='';hint.innerHTML='Sekali tap — ikon aplikasi langsung muncul di layar utama HP.';return}
+  btn.style.display='none';
+  var iOS=/iphone|ipad|ipod/i.test(navigator.userAgent||'');
+  hint.innerHTML=iOS?'📱 Di iPhone: tap ikon <b>Bagikan ▲</b> di bawah Safari, lalu pilih <b>Tambahkan ke Layar Utama</b>.':'📲 Tap menu browser (titik tiga ⋮ di pojok kanan atas) lalu pilih <b>Install app</b> / <b>Tambahkan ke layar utama</b>.';
+}
+function installApp(){
+  if(!__instPrompt){updInstCard();return}
+  try{__instPrompt.prompt()}catch(eIP){toast('Install belum tersedia — pakai menu browser: Install app');__instPrompt=null;updInstCard();return}
+  __instPrompt.userChoice.then(function(ch){
+    if(ch&&ch.outcome==='accepted')toast('Aplikasi berhasil terpasang di layar utama!',true);
+    else toast('Batal — tombol Install App tetap ada di tab Info');
+    __instPrompt=null;updInstCard();
+  }).catch(function(){__instPrompt=null;updInstCard()});
+}
 function api(path,method,body,cb){
   var opts={method:method||'GET',headers:{'Content-Type':'application/json'}};
   if(token)opts.headers['Authorization']='Bearer '+token;
@@ -3577,11 +3565,12 @@ function renderInfo(){
      (info baru otomatis menggantikan info lama). Kartu "Produk Gangguan"
      DIHAPUS — semua produk normal & bisa dibeli. */
   h+='<div id="infoFeed" class="card"><div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="spin"></span><span class="mut">Memuat informasi...</span></div></div>';
-  /* 🟩 REQ-APK (2026-12-03 v3.1): kartu DOWNLOAD APK — unduh aplikasi
-     Android toko (GET /apk, dilayani dari folder apk/ repo via modules/
-     apkfile.js). Versi & ukuran otomatis dari /api/config (apkfile). */
-  var ap=(cfg&&cfg.apk)||{};
-  h+='<div class="card"><h2>📱 Aplikasi '+esc((cfg&&cfg.store)||'Toko')+'</h2><p class="mut">Belanja lebih cepat & praktis langsung dari HP.<br>Install aplikasi Android'+(ap.version?' <b>'+ap.version+'</b>':'')+(ap.size?' ('+(ap.size/1048576).toFixed(1).replace('.',',')+' MB)':'')+'.</p><a class="btn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);text-decoration:none" href="/apk" download>⬇️ Download APK</a><p class="mut" style="margin-top:8px;font-size:11px">Bila HP menolak install,<br>aktifkan <b>Install dari sumber tidak dikenal</b> di pengaturan HP.</p></div>';
+  /* 🟩 REQ-OWNER (2026-12-11): kartu DOWNLOAD APK DIHAPUS — diganti kartu
+     INSTALL APP (PWA add-to-homescreen): pasang aplikasi toko LANGSUNG dari
+     browser, tanpa file APK. Android (Chrome): dialog install bawaan muncul
+     saat tombol ditekan; iPhone/Safari: panduan "Tambahkan ke Layar Utama".
+     Logika di updInstCard() & installApp() (lihat blok JS INSTALL APP). */
+  h+='<div class="card" id="instCard"><h2>📱 Aplikasi '+esc((cfg&&cfg.store)||'Toko')+'</h2><p class="mut">Pasang aplikasi toko di layar utama HP — buka lebih cepat, tampil penuh seperti aplikasi asli (tanpa address bar browser).</p><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);display:none" onclick="installApp()">📲 Install App</button><p class="mut" id="instHint" style="margin-top:8px;font-size:11px">Menyiapkan tombol install...</p></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
@@ -3599,6 +3588,7 @@ function renderInfo(){
   h+='<div class="card"><h2>Butuh Bantuan?</h2><p class="mut">Ada kendala order, pembayaran, atau garansi? CS online setiap hari — chat langsung dari web atau lewat WhatsApp.</p><button class="btn" onclick="openCsChat()">💬 Live Chat CS (Web)</button><a class="btn ghost" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);text-decoration:none" href="https://wa.me/6285888801241" onclick="this.href=csWaLink()" target="_blank" rel="noopener">💬 Hubungi CS via WhatsApp</a><a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9E5xuElagoMgEjRo02" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a></div>';
   $('main').innerHTML=h;
   loadInfoFeed();
+  updInstCard();
   window.scrollTo(0,0);
 }
 /* ---------- 🟩 REQ-OWNER (2026-12-04 v10): TAB CHANNEL INFO ----------
@@ -4071,7 +4061,6 @@ try{var __mainEl=document.getElementById('main');if(__mainEl&&__mainEl.animate){
             payGateway, notifyAdmin, formatRupiah,
             // 🟩 REQ-OWNER v10: helper channel (utk pengujian parse t.me)
             parseTmePage, sanitizeTgHtml, fetchTgChannel,
-            apkMod: __APK_MOD, // 🟩 REQ-APK: untuk test route /apk
         },
     };
 

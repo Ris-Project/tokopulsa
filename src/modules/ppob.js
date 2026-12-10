@@ -2856,7 +2856,7 @@ setInterval(() => { const now = Date.now(); for (const [uid, s] of sessions.entr
 // [MERGER FIX v2.6] ANTI-BENTROK #3: kepemilikan callback PPOB.
 // Gate wajib-join PPOB hanya berlaku utk update milik PPOB sendiri,
 // tidak lagi mengintersep klik/teks modul VPN/Gmail/OTP.
-const __PPOB_EXACT = new Set(['apk_download', 'back_menu', 'cancel', 'chat_admin', 'check_join', 'dor_refmenu', 'guide_reseller', 'history', 'noop', 'referral_copy', 'struk_del', 'topup_custom', 'topup_menu']);
+const __PPOB_EXACT = new Set(['back_menu', 'cancel', 'chat_admin', 'check_join', 'dor_refmenu', 'guide_reseller', 'history', 'noop', 'referral_copy', 'struk_del', 'topup_custom', 'topup_menu']);
 const __PPOB_PREFIX = ['adm:', 'beli:', 'cek:', 'dor_batal_topup_', 'dor_topup_direct_', 'kat:', 'op:', 'prod:', 'restore_file_', 'struk:'];
 function isPPOBOwnedCbData(d) {
     try {
@@ -3099,27 +3099,9 @@ async function __ppobCbDispatch(ctx, next) {
             return safeEdit(ctx, `💬 <b>LIVE CHAT ADMIN</b>\n\n💬 Silakan ketik pesan yang ingin Anda kirim ke Admin.\n⏰ <b>Jam Operasional:</b> ${global.chatSchedule.start} - ${global.chatSchedule.end} WIB`, { reply_markup: { inline_keyboard: kb } });
         }
         if (data === 'dor_refmenu') { await ctx.answerCbQuery(); return rkReferralMenu(ctx); }
-        // 🟩 REQ-APK (2026-12-03 v3.1): kirim APK aplikasi Tokopulsa ke user.
-        //   File APK disimpan di folder apk/ repo GitHub (BUKAN di bundle worker —
-        //   bundle sudah ±3 MB, APK akan menembus batas ukuran script Workers).
-        //   Dilayani modules/apkfile.js; kirim kedua dst. instan via cache file_id
-        //   Telegram (tabel bot_settings). Tombol ada di menu utama (menuppob.js).
-        if (data === 'apk_download') {
-            await ctx.answerCbQuery('📥 Mengirim APK...');
-            try {
-                const __apkMod = require('./apkfile')();
-                const __apkR = await __apkMod.sendToChat({ bot, chatId: userId, dbGet, dbRun });
-                if (__apkR && __apkR.ok) return; // file APK sudah terkirim ke chat user
-                console.error('❌ [PPOB/APK] kirim APK gagal:', (__apkR && __apkR.error) || 'tanpa detail');
-                return ctx.reply(
-                    `❌ <b>APK belum bisa dikirim</b>\n━━━━━━━━━━━━━━━━━━\n🔎 Penyebab: <i>${escapeHtml((__apkR && __apkR.error) || 'tidak diketahui')}</i>\n\n⏳ Coba lagi sebentar atau hubungi admin.`,
-                    { parse_mode: 'HTML' }
-                ).catch(() => {});
-            } catch (eApk) {
-                console.error('❌ [PPOB/APK] handler apk_download error:', (eApk && eApk.message) || eApk);
-                return ctx.reply('❌ APK belum bisa dikirim — coba lagi sebentar atau hubungi admin.').catch(() => {});
-            }
-        }
+        // 🟩 REQ-OWNER (2026-12-11): handler 'apk_download' DIHAPUS — tombol
+        //   "📱 Download APK" dihapus dari menu bot; install aplikasi kini
+        //   lewat tombol "Install App" (PWA) di tab Info halaman web.
         if (data === 'guide_reseller') { await ctx.answerCbQuery(); return rkResellerGuide(ctx); }
         if (data === 'referral_copy') { const refLink = `https://t.me/${global.__PPOB_BOT_USERNAME || global.botUsername}?start=ref_${userId}`; await ctx.answerCbQuery('Link disalin!'); await ctx.reply(refLink).catch(() => {}); return; }
         
@@ -4049,7 +4031,6 @@ const RK_CBDATA = {
     '📣 Broadcast Pesan': 'adm:broadcast',
     '📰 Kirim Info Web': 'adm:webinfo',
     '🎨 Tema Web Toko (30 Tema)': 'adm:temaweb',
-    '📱 Download APK': 'apk_download',
     '🧑‍💻 Chat Admin': 'chat_admin',
 };
 
@@ -4170,18 +4151,20 @@ async function rkRouteMenu(ctx, txt) {
         //   selama user masih di layar rk_admin — akar keluhan tombol mati)
     }
     // ==========================================================
-    // 🟩 FIX-APK-PUBLIK (v9.88): tombol MENU UTAMA wajib publik.
-    //   '📱 Download APK' & '🧑‍💻 Chat Admin' tampil di menu utama SEMUA
-    //   user (menuppob.js) dan versi inline-nya memang publik (terdaftar
-    //   di __PPOB_EXACT). Tapi teks reply-keyboard-nya ikut terdaftar di
-    //   peta RK_CBDATA (peta tombol panel admin) → router di bawah
-    //   me-gate-nya dgn isAdmin → user biasa selalu dapat
-    //   "🚫 Akses ditolak — tombol ini khusus admin" saat mau download
-    //   APK. Rutekan tombol publik ini langsung SEBELUM gate admin —
-    //   perilaku identik dgn menekan tombol inline yang sama.
+    // 🟩 FIX-PUBLIK (v9.88 → revisi 2026-12-11): tombol MENU UTAMA wajib
+    //   publik. '🧑‍💻 Chat Admin' tampil di menu utama SEMUA user (menuppob.js)
+    //   dan versi inline-nya memang publik (terdaftar di __PPOB_EXACT). Tapi
+    //   teks reply-keyboard-nya ikut terdaftar di peta RK_CBDATA (peta tombol
+    //   panel admin) → router di bawah me-gate-nya dgn isAdmin → user biasa
+    //   selalu dapat "🚫 Akses ditolak — tombol ini khusus admin". Rutekan
+    //   tombol publik ini langsung SEBELUM gate admin — perilaku identik dgn
+    //   menekan tombol inline yang sama.
+    //   🟩 REQ-OWNER (2026-12-11): '📱 Download APK' DIHAPUS dari menu bot —
+    //   install aplikasi kini lewat tombol "Install App" (PWA) di tab Info
+    //   halaman web, jadi tidak perlu lagi dirutekan publik di sini.
     // ==========================================================
     const __pubTextCb = RK_CBDATA[txt];
-    if (__pubTextCb && (__pubTextCb === 'apk_download' || __pubTextCb === 'chat_admin')) {
+    if (__pubTextCb && __pubTextCb === 'chat_admin') {
         await rkSynthCb(ctx, __pubTextCb);
         return true;
     }
@@ -4253,7 +4236,6 @@ async function rkRouteMenu(ctx, txt) {
         case '👛 TopUp E-Wallet': await rkShowOperatorMenu(ctx, 'ewallet', 1); return true;
         case '➡️ Next': await sendMainMenu(ctx, 2); return true;
         case '⬅️ Back': await sendMainMenu(ctx, 1); return true;
-        case '📱 Download APK': await rkSynthCb(ctx, 'apk_download'); return true;
         case '🧑‍💻 Chat Admin': await rkSynthCb(ctx, 'chat_admin'); return true;
         case '🛡️ Panel Admin':
             if (!isAdmin) { await ctxReplyWithBanner(ctx, `🚫 <b>Akses ditolak</b> — tombol ini khusus admin.`); return true; }

@@ -63,7 +63,6 @@ function rkMainKeyboardRows(isAdmin, page = 1) {
             [R('🎮 TopUp Game'), R('⚡ Token PLN')],
             [R('👛 TopUp E-Wallet'), R('🧩 Sewa Script Tunneling', 'success')],
             [R('💼 Freelance Akun Gmail', 'success'), R('🧑‍💻 Chat Admin')],
-            [R('📱 Download APK')],
         ];
         if (isAdmin) rows.push([R('🛡️ Panel Admin', 'danger')]);
         rows.push([R('⬅️ Back')]);
