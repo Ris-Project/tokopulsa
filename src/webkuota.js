@@ -2407,17 +2407,19 @@ main{flex:1;padding:0 14px;min-height:320px}
 .dots{position:absolute;right:16px;top:14px;display:flex;gap:5px;z-index:2;background:rgba(6,58,50,.28);padding:5px 8px;border-radius:99px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .dots i{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.45)}
 .dots i.on{background:#fff;width:15px}
-.sect{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 10px}
+.sect{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px}
 .sect h2{font-size:15.5px;font-weight:800;margin-bottom:0}
 .pill{border:1.5px solid var(--t3);color:var(--t3);font-size:10px;font-weight:800;padding:4px 10px;border-radius:99px;letter-spacing:.4px}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 8px;padding:2px 0 6px;justify-items:center}
+/* 🟩 REVISI 3.0: gap dirapatkan (18->14px baris, 8->6px kolom) — grid kompak
+   ala referensi foto owner, Beranda tidak banyak kebawah. */
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;padding:2px 0 6px;justify-items:center}
 .tile{display:flex;flex-direction:column;align-items:center;cursor:pointer;min-width:0}
 .tile:active{transform:scale(.96)}
 .tb{width:58px;height:58px;border-radius:18px;background:linear-gradient(140deg,var(--tile-a,#e9f5ee),var(--tile-b,#d0ebdc));display:flex;align-items:center;justify-content:center;color:var(--tile-fg,var(--t3));box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 3px 8px rgba(13,110,100,.12)}
 .btx{min-width:32px;height:26px;padding:0 6px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;letter-spacing:.3px}
 /* label tile: warna dari tema (--tile-lab) + rapi: max 2 baris dgn tinggi baris
    tetap supaya semua baris grid sejajar rata (tidak ada label menjulur). */
-.tl{font-size:11px;font-weight:700;color:var(--tile-lab,var(--txt));margin-top:7px;text-align:center;line-height:1.25;max-width:82px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tl{font-size:11px;font-weight:700;color:var(--tile-lab,var(--txt));margin-top:5px;text-align:center;line-height:1.25;max-width:82px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .card{background:var(--card);border-radius:16px;padding:15px;margin-top:12px;box-shadow:0 2px 10px rgba(10,80,70,.06)}
 h2{font-size:15.5px;margin-bottom:8px;font-weight:800}
 .mut{color:var(--mut);font-size:12.5px;line-height:1.55}
@@ -3148,39 +3150,33 @@ function renderHome(){
   quick+='</div>';
   h+=quick;
   h+='<div class="ban" id="ban">'+renderBanner()+'</div>';
-  /* 🟩 REVISI 2.0 (v9.64) — REQ-OWNER (2026-12-06): "grid Beranda sesuai produk
-     & operator (mis. pulsa AXIS, kuota AXIS, dll) — tidak HARUS 20 tile".
-     Beranda kini DINAMIS 100% mengikuti katalog:
-       - Setiap kategori yang ada di katalog dapat SECTION sendiri (Pulsa
-         Nasional, Paket Kuota / Data, e-Wallet, Token PLN, Top Up Game, ...),
-         urutan mengikuti urutan kategori (pulsa -> kuota -> ewallet -> pln ->
-         game -> masaaktif -> sisanya).
-       - Isi tiap section = tile OPERATOR ASLI sesuai katalog: section Pulsa
-         berisi SEMUA operator pulsa, section Kuota berisi SEMUA operator
-         kuota (tile AXIS di bagian Kuota = kuota AXIS), dst.
-       - TIDAK ADA lagi cap/paksaan 20 tile & tidak ada operator yang
-         disembunyikan — jumlah tile otomatis mengikuti isi katalog; baris
-         terakhir boleh tidak penuh 4 (itu wajar).
-       - Kategori tanpa operator (otomatis tanpa produk, produk tersimpan di
-         bawah operator) dilewati — beranda tidak menampilkan tile kosong.
-     Klik tile = buka kategori tsb dengan operator terpilih (openCat). */
-  var sects='';
+  /* 🟩 REVISI 3.0 (v9.93) — REQ-OWNER (2026-12-11): "rapihkan kaya foto, agar
+     tidak banyak kebawah". Dulu (REVISI 2.0 v9.64) tiap kategori punya SECTION
+     sendiri — operator telko muncul BERULANG di Pulsa, Kuota & Masa Aktif
+     (38 tile + 6 judul section) sehingga Beranda panjang ke bawah.
+     SEKARANG: SEMUA tile operator ditata di SATU grid kompak 4 kolom (pola
+     foto owner): operator yang muncul di banyak kategori hanya ditampilkan
+     SEKALI (kemunculan pertama), tanpa judul per kategori. Klik tile = buka
+     kategori utama operator tsb (openCat ci,oi) — pindah kategori tetap mudah
+     lewat chip di halaman Toko & baris quick-action di atas. */
+  var seenOp={};
+  var tS='';
   for(var s0=0;s0<OC.length;s0++){
     var catS=OC[s0];if(!catS)continue;
     var opsS=catS.operators||[];
     if(!opsS.length)continue; /* kategori tanpa operator = tanpa produk -> skip */
-    var tS='';
     for(var s1=0;s1<opsS.length;s1++){
       var opS=opsS[s1];
+      var nmK=String(opS.name||'').toUpperCase().replace(/\s+/g,' ').trim();
+      if(!nmK||seenOp[nmK])continue; /* duplikat lintas kategori -> sekali saja */
+      seenOp[nmK]=1;
       var brS=opBrand(opS.name);
       /* logo ASLI operator; fallback badge utk operator tak dikenal */
       var opSIc=brS.img?'<img class="opimg" src="'+brS.img+'" alt="'+esc(opS.name)+'">':'<span class="btx" style="background:'+brS.bg+';color:'+brS.fg+'">'+esc(brS.tx)+'</span>';
       tS+='<div class="tile" onclick="openCat('+s0+','+s1+')"><div class="tb'+(brS.img?' optb':'')+'">'+opSIc+'</div><div class="tl">'+esc(String(opS.name||''))+'</div></div>';
     }
-    if(!tS)continue;
-    sects+='<div class="sect"><h2>'+esc(catName(catS))+'</h2>'+(s0===0?'<span class="pill">'+(cfg&&cfg.promo&&cfg.promo.enabled?'PROMO AKTIF':'TERLARIS')+'</span>':'')+'</div><div class="grid">'+tS+'</div>';
   }
-  h+=sects;
+  if(tS)h+='<div class="sect"><h2>Semua Layanan</h2><span class="pill">'+(cfg&&cfg.promo&&cfg.promo.enabled?'PROMO AKTIF':'TERLARIS')+'</span></div><div class="grid">'+tS+'</div>';
   /* 🟩 REQ-OWNER (2026-12-04): grid Kemitraan (LAYANAN) DIHAPUS dari Beranda
      atas permintaan owner — sebelumnya hanya berisi tile "Top Up Saldo".
      Top Up Saldo tetap tersedia lewat tombol "+ Top Up" di kartu saldo
