@@ -2405,9 +2405,8 @@ label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;displa
 .s-eye{width:34px;height:34px;border-radius:50%;border:none;background:#eef6f3;color:var(--t3);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 .s-eye:active{background:#dcefe9}
 /* 🟩 REQ-OWNER (2026-12-03 v2): LIVE CHAT CS — tombol melayang + gelembung chat */
-.csfab{position:fixed;right:14px;bottom:96px;z-index:30;width:52px;height:52px;border-radius:50%;border:none;background:linear-gradient(160deg,var(--t1),var(--t2));color:#fff;font-size:22px;cursor:pointer;box-shadow:0 8px 20px rgba(13,138,124,.40);display:flex;align-items:center;justify-content:center}
-.csfab .dot{position:absolute;top:2px;right:3px;width:12px;height:12px;border-radius:50%;background:#ff4d4d;border:2px solid #fff;display:none}
-.csfab.newmsg .dot{display:block}
+/* 🟩 REQ-OWNER (2026-12-10): tombol melayang CS BULAT (.csfab) DIHAPUS TOTAL —
+   CS cukup lewat "Live Chat CS (Web)" & "Hubungi CS via WhatsApp" di tab Info. */
 /* 🟩 REQ-OWNER (2026-12-03 v4.0): LIVE CHAT CS gaya TELEGRAM — layar PENUH
    ("pull layar": tarik ke BAWAH untuk menutup), header teal + status online,
    latar pola, gelembung chat sisi kanan/kiri dgn jam di dalam gelembung,
@@ -2631,8 +2630,7 @@ footer{padding:18px 0 92px;text-align:center;color:var(--mut);font-size:11px}
 </div>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
-<!-- 🟩 REQ-OWNER (2026-12-03 v2): tombol melayang LIVE CHAT CS -->
-<button class="csfab" id="csFab" style="display:none" onclick="openCsChat()" aria-label="Live Chat CS">💬<span class="dot"></span></button>
+<!-- 🟩 REQ-OWNER (2026-12-10): tombol melayang CS bulat (csFab) DIHAPUS TOTAL atas permintaan owner -->
 <script>
 var WK_BASE=(location.pathname.indexOf('/webkuota')===0?'/webkuota':'');
 var API=WK_BASE+'/api/';
@@ -2838,7 +2836,6 @@ function renderAuth(){
      saat user sedang di tab Channel yang menyembunyikannya). */
   var hd=document.querySelector('header');if(hd)hd.style.display='flex';
   var ft0=$('footToko');if(ft0)ft0.style.display='';
-  var f=$('csFab');if(f){f.style.display='none';f.classList.remove('newmsg')}
   var sname=cfg&&cfg.store?cfg.store:'Toko Digital';
   var init=(sname.charAt(0)||'W').toUpperCase();
   /* 🟩 REQ-OWNER (2026-12-03): GERBANG disederhanakan — teks hero cukup nama toko
@@ -2951,9 +2948,7 @@ function lpLogin(){
 }
 function afterLogin(){
   $('nav').style.display='flex';
-  var f=$('csFab');if(f)f.style.display='flex';
   setSaldo(user.saldo);goTab(0);
-  csStartBg();
 }
 
 /* ---------- NAVIGASI ---------- */
@@ -2966,7 +2961,6 @@ function goTab(n){
   /* 🟩 REQ-OWNER (2026-12-04 v9): className tab dipertahankan dgn warna pelangi
      (nb-home/nb-trx/nb-info/nb-akun/nb-channel) — jangan ditimpa saat pindah tab. */
   for(var i=0;i<ids.length;i++){var b=$('nav-'+ids[i]);if(b)b.className=(i===n?'on ':'')+'nb-'+ids[i]}
-  var f=$('csFab');if(f)f.style.display=(n===3?'flex':'none'); /* v3.5: tombol CS hanya di layar Akun */
   /* 🟩 v10: tab Channel menyerahkan SELURUH layar ke tampilan Telegram —
      header & footer toko disembunyikan agar PERSIS seperti foto. */
   var hd=document.querySelector('header');if(hd)hd.style.display=(n===4?'none':'flex');
@@ -3534,25 +3528,15 @@ function openTgChannel(){try{window.open(TG_LINK,'_blank','noopener')}catch(e){}
       -> bot admin dapat notip -> admin balas dari bot -> tampil di sini
       (di-poll tiap 4 detik selama chat terbuka; titik merah di tombol
       melayang bila ada balasan baru saat chat tertutup). */
-var csTimer=null,csBgTimer=null,csLastId=0;
+var csTimer=null,csLastId=0;
 var csLastSeen=parseInt(localStorage.getItem('wk_cs_last')||'0',10)||0;
 function csStartPoll(){csStopPoll();csTimer=setInterval(function(){csLoad(true)},4000)}
 function csStopPoll(){if(csTimer){clearInterval(csTimer);csTimer=null}}
 /* id pesan CS terakhir yang SUDAH dilihat user (dipakai titik merah notip) */
 function csApplySeen(msgs){var lastCs=0;var ms=msgs||[];for(var i=0;i<ms.length;i++){if(ms[i].sender==='cs'&&ms[i].id>lastCs)lastCs=ms[i].id}
   if(lastCs>csLastSeen){csLastSeen=lastCs;try{localStorage.setItem('wk_cs_last',String(lastCs))}catch(e){}}}
-/* cek balasan baru SAAT CHAT TERTUTUP (tiap 30 dtk) — titik merah di tombol melayang */
-function csStartBg(){csStopBg();csBgTimer=setInterval(function(){
-  if(!user)return;
-  var m=$('csChat');var open=m&&m.classList.contains('open');
-  if(open)return; /* chat CS terbuka — poll 4 dtk sudah jalan */
-  api('cs','GET',null,function(j){
-    if(!j.ok||!j.messages||!j.messages.length)return;
-    var lastCs=0;for(var i=0;i<j.messages.length;i++){if(j.messages[i].sender==='cs'&&j.messages[i].id>lastCs)lastCs=j.messages[i].id}
-    if(lastCs>csLastSeen){var f=$('csFab');if(f)f.classList.add('newmsg')}
-  });
-},30000)}
-function csStopBg(){if(csBgTimer){clearInterval(csBgTimer);csBgTimer=null}}
+/* 🟩 REQ-OWNER (2026-12-10): poll latar csStartBg/csStopBg DIHAPUS — hanya
+   melayani titik merah tombol melayang yang kini dihapus total. */
 function csFmtTgl(s){try{var d=new Date(String(s).replace(' ','T')+(String(s).indexOf('Z')<0?'Z':''));if(isNaN(d))return '';return d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
 function csDayLabel(s){try{var d=new Date(String(s).replace(' ','T')+(String(s).indexOf('Z')<0?'Z':''));if(isNaN(d))return '';
   var t=new Date(),y=new Date(t.getTime()-864e5);
@@ -3616,7 +3600,6 @@ function openCsChat(){
   if(!user){toast('Masuk dulu untuk chat CS');return}
   csEnsureChat();
   stopPoll(); /* hentikan poll pesanan selama chat CS terbuka */
-  var f=$('csFab');if(f)f.classList.remove('newmsg');
   var c=$('csChat');c.classList.add('open');c.style.transform='';
   document.body.style.overflow='hidden';
   csLoad(false);
@@ -3628,7 +3611,6 @@ function csCloseChat(){
   c.classList.remove('open');c.style.transform='';
   document.body.style.overflow='';
   csStopPoll();
-  var f=$('csFab');if(f)f.style.display=(curTab===3?'flex':'none');
 }
 function csSend(){
   var el=$('csInput');if(!el)return;
@@ -3642,10 +3624,8 @@ function csSend(){
 /* ---------- AKUN ---------- */
 function renderAkun(){
   updGreet();
-  /* 🟩 REQ-OWNER (2026-12-03 v3.5): DIBALIK (koreksi owner — logika v3.4
-     terbalik) — tombol CS melayang justru TAMPIL di layar AKUN (tempat paling
-     wajar minta bantuan), dan disembunyikan di tab lain lewat goTab(). */
-  var f=$('csFab');if(f)f.style.display='flex';
+  /* 🟩 REQ-OWNER (2026-12-10): tombol CS melayang DIHAPUS TOTAL (sebelumnya
+     v3.5 hanya tampil di layar Akun) — CS cukup lewat tombol di tab Info. */
   var init=((user.name||user.phone||'U').trim().charAt(0)||'U').toUpperCase();
   var h='<div class="subh"><div class="subt" style="margin-left:2px">Akun</div></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v4.5): banner profil KOTAK berisi desain gradasi
@@ -3665,8 +3645,7 @@ function renderAkun(){
 }
 function doLogout(){
   api('auth/logout','POST',null,function(){});
-  localStorage.removeItem('wk_token');token='';user=null;stopPoll();csStopPoll();csStopBg();
-  var f=$('csFab');if(f){f.style.display='none';f.classList.remove('newmsg')}
+  localStorage.removeItem('wk_token');token='';user=null;stopPoll();csStopPoll();
   renderAuth();toast('Sampai jumpa!',true);
 }
 /* ---------- BOOT ---------- */
