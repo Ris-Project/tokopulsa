@@ -302,22 +302,50 @@ async function composeAnimePage(qrPngBytes, bgMod, info) {
     if (qr.width < 40 || qr.height < 40) throw new Error('QR terlalu kecil');
     pasteQr(bg.data, bg.width, qr, bgc.qrBox);
     if (info && (info.total || info.expiry)) {
-        /* 🟩 v3: geometri strip dari modul (fallback: deteksi warna utk
-           template lama 1280x800) */
-        const top = (bgc.stripTop != null) ? bgc.stripTop : stripTopRow(bg.data, bg.width);
-        const bottom = (bgc.stripBottom != null) ? bgc.stripBottom : bg.height;
-        fillStripRows(bg.data, bg.width, bg.height, top + 5, bottom - 2);
         const fi = await fontImage();
-        /* v3 (permintaan owner): teks PUTIH + bayangan gelap biar jelas
-           di amber, skala 1.2 — strip 144px muat 3 baris besar */
-        const SHADOW = [122, 74, 0];
-        const line = (t, dy) => {
-            drawTextRGBA(bg.data, bg.width, bg.height, t, 643, top + dy + 4, SHADOW, fi, 1.2);
-            drawTextRGBA(bg.data, bg.width, bg.height, t, 640, top + dy, [255, 255, 255], fi, 1.2);
-        };
-        line('TOTAL BAYAR: ' + (info.total || ''), 0);
-        if (info.expiry) line('BERLAKU SAMPAI ' + info.expiry, 40);
-        line('BAYAR HARUS SESUAI NOMINAL TOTAL', 80);
+        if (bgc.draw) {
+            /* 🟩 v4 (komik referensi owner): total PUTIH besar di bar
+               biru (skala adaptif, maks 2.3) + BERLAKU SAMPAI 2 baris
+               kecil di kiri bar. Zona sudah dibersihkan di template. */
+            const dt = bgc.draw.total;
+            if (info.total) {
+                /* lebar teks diukur dari sprite font (adv ~26px/char) */
+                const txtW = (t, sc) => {
+                    let w = 0;
+                    for (const ch of t) {
+                        const g = FONT.glyphs[ch] || FONT.glyphs[' '];
+                        w += g.adv * sc + 1;
+                    }
+                    return w - 1;
+                };
+                const s = Math.min(dt.scale, dt.maxW / txtW(info.total, 1));
+                drawTextRGBA(bg.data, bg.width, bg.height, info.total,
+                    dt.x, Math.round(dt.y - 12 * s), [255, 255, 255], fi, s);
+            }
+            if (info.expiry) {
+                const de = bgc.draw.expiry;
+                drawTextRGBA(bg.data, bg.width, bg.height, 'BERLAKU SAMPAI',
+                    de.x, de.y, [255, 255, 255], fi, de.scale);
+                drawTextRGBA(bg.data, bg.width, bg.height, info.expiry,
+                    de.x, de.y + Math.round(48 * de.scale), [255, 255, 255], fi, de.scale);
+            }
+        } else {
+            /* 🟩 v3: geometri strip dari modul (fallback: deteksi warna utk
+               template lama 1280x800) */
+            const top = (bgc.stripTop != null) ? bgc.stripTop : stripTopRow(bg.data, bg.width);
+            const bottom = (bgc.stripBottom != null) ? bgc.stripBottom : bg.height;
+            fillStripRows(bg.data, bg.width, bg.height, top + 5, bottom - 2);
+            /* v3 (permintaan owner): teks PUTIH + bayangan gelap biar jelas
+               di amber, skala 1.2 — strip 144px muat 3 baris besar */
+            const SHADOW = [122, 74, 0];
+            const line = (t, dy) => {
+                drawTextRGBA(bg.data, bg.width, bg.height, t, 643, top + dy + 4, SHADOW, fi, 1.2);
+                drawTextRGBA(bg.data, bg.width, bg.height, t, 640, top + dy, [255, 255, 255], fi, 1.2);
+            };
+            line('TOTAL BAYAR: ' + (info.total || ''), 0);
+            if (info.expiry) line('BERLAKU SAMPAI ' + info.expiry, 40);
+            line('BAYAR HARUS SESUAI NOMINAL TOTAL', 80);
+        }
     }
     const png = await encodePngRgb(bg.width, bg.height, bg.data);
     console.log('🎨 [QRIS-ANIME] komposit ' + bg.width + 'x' + bg.height +
