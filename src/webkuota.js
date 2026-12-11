@@ -3077,27 +3077,38 @@ function renderAuth(){
   /* 🟩 REQ-OWNER (2026-12-03): GERBANG disederhanakan — teks hero cukup nama toko
      "TOKOPULSA X ORDERKUOTA" (tagline 2 baris dihapus), BANNER GAMBAR ASLI dipasang
      tepat di bawah nama, teks bantuan login dipecah jadi 2 baris. */
-  /* 🟩 rev.6 (REQ-OWNER 2026-12-11): GERBANG (sebelum login) LANGSUNG menawarkan
-     INSTALL APLIKASI — "di web nya tanpa login langsung otomatis disuruh
-     download install aplikasi tokopulsa". Kartu hijau dipasang PALING ATAS
-     (di bawah banner, sebelum kartu Masuk/Daftar) sehingga begitu web dibuka
-     di browser, ajakan install langsung terlihat TANPA perlu login dulu.
-     Di dalam APLIKASI (standalone/terpasang) gerbang tetap UTUH — kartu ini
-     disembunyikan (updInstAuth()). Catatan teknis: dialog install bawaan
-     browser hanya bisa dibuka lewat 1x tap tombol (aturan keamanan browser —
-     dialog tidak boleh muncul sendiri tanpa disentuh). */
-  $('main').innerHTML='<div class="authhero"><div class="alogo">'+esc(init)+'</div><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>'+
-    '<div class="card" id="instAuthCard" style="display:none"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button></div>'+
-    '<div class="card authcard"><div class="tabs"><button id="tLogin" class="on" onclick="authTab(0)">Masuk</button><button id="tReg" onclick="authTab(1)">Daftar</button></div><div id="authForm"></div></div>'+
-    '<p class="mut center" style="margin:12px 0 4px;line-height:1.75">Login pakai nomor HP & password.<br>Belum punya akun? Tap <b>Daftar</b>.</p>'+
-    /* 🟩 REQ-OWNER (2026-12-10): tombol SALURAN WHATSAPP di GERBANG — tampil untuk
-       SEMUA pengunjung (sebelum login), tepat di bawah bantuan login. Gaya outline
-       hijau WA, sama dengan tombol di kartu "Butuh Bantuan?" tab Info. Ganti link:
-       cari whatsapp.com/channel/ di src/webkuota.js. */
-    '<a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9E5xuElagoMgEjRo02" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a>'+
-    (cfg&&!cfg.enabled?'<div class="warnbox">Toko web sedang dinonaktifkan admin. Silakan hubungi admin untuk informasi.</div>':'');
-  authTab(0);
-  updInstAuth(); /* 🟩 rev.6: tampilkan ajakan install di gerbang (hanya browser) */
+  /* 🟩 rev.7 (REQ-OWNER 2026-12-11): "hapus gerbang login dan daftar nya kn
+     sekarang pake aplikasi, untuk aplikasi tetep utuh" —
+     • DI WEB (browser): form MASUK/DAFTAR DIHAPUS dari gerbang. Pengunjung web
+       langsung disodori AJAKAN INSTALL APLIKASI tokopulsa saja (kartu hijau) —
+       web kini murni pintu masuk untuk memasang aplikasi. User yang masih
+       menyimpan sesi aktif tetap masuk web normal (boot → /api/me OK).
+     • DI APLIKASI (standalone/terpasang): gerbang TETAP UTUH — kartu
+       Masuk/Daftar lengkap persis seperti sebelumnya (sumber utama login &
+       pendaftaran sekarang lewat aplikasi).
+     Catatan teknis rev.6 tetap berlaku: dialog install bawaan browser hanya
+     bisa dibuka lewat 1x tap tombol (aturan keamanan browser). */
+  var __inApp=isStandalone();
+  var h='<div class="authhero"><div class="alogo">'+esc(init)+'</div><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
+  if(__inApp){
+    /* 🟩 rev.7: DI APLIKASI — gerbang UTUH (Masuk/Daftar lengkap); kartu
+       install tidak dirender karena aplikasi memang sudah terpasang. */
+    h+='<div class="card authcard"><div class="tabs"><button id="tLogin" class="on" onclick="authTab(0)">Masuk</button><button id="tReg" onclick="authTab(1)">Daftar</button></div><div id="authForm"></div></div>'+
+       '<p class="mut center" style="margin:12px 0 4px;line-height:1.75">Login pakai nomor HP & password.<br>Belum punya akun? Tap <b>Daftar</b>.</p>';
+  }else{
+    /* 🟩 rev.7: DI WEB (browser) — TANPA login/daftar, langsung ajakan install */
+    h+='<div class="card" id="instAuthCard" style="display:none"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button></div>'+
+       '<p class="mut center" style="margin:12px 0 4px;line-height:1.75">Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.</p>';
+  }
+  /* 🟩 REQ-OWNER (2026-12-10): tombol SALURAN WHATSAPP di GERBANG — tampil untuk
+     SEMUA pengunjung (sebelum login), tepat di bawah bantuan login. Gaya outline
+     hijau WA, sama dengan tombol di kartu "Butuh Bantuan?" tab Info. Ganti link:
+     cari whatsapp.com/channel/ di src/webkuota.js. */
+  h+='<a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9E5xuElagoMgEjRo02" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a>';
+  h+=(cfg&&!cfg.enabled?'<div class="warnbox">Toko web sedang dinonaktifkan admin. Silakan hubungi admin untuk informasi.</div>':'');
+  $('main').innerHTML=h;
+  if(__inApp)authTab(0);
+  updInstAuth(); /* 🟩 rev.6/rev.7: tampilkan kartu install di gerbang web (hanya browser) */
 }
 function authTab(n){
   stopLpPoll(); /* 🟩 v9.70: keluar alur lupa sandi saat pindah tab Masuk/Daftar */
