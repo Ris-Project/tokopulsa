@@ -1924,9 +1924,13 @@ module.exports = function initWebKuota(CTX) {
        dinaikkan ke v5 — ikon aplikasi diganti EMBLEM TOKO PULSA.
        🟩 rev.15 (REQ-OWNER 2026-12-11: "maksud saya icon install aplikasi
        tokopulsa"): ikon maskable khusus (emblem di piringan putih) agar ikon
-       terpasang di launcher Android tidak terpotong; cache shell -> v6. */
-    var __SW_SRC = "const CW='toko-shell-v6';\n" +
-        "const SHELL=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/icon-512-maskable.png','/apple-touch-icon.png'];\n" +
+       terpasang di launcher Android tidak terpotong; cache shell -> v6.
+       🟩 rev.17 (REQ-OWNER 2026-12-11: "tuh masih ginih" — perangkat masih
+       menampilkan ikon lama): CACHE-BUSTING — semua URL ikon diberi ?v=17,
+       cache ikon 7 hari -> 1 jam, shell cache -> v7 agar perangkat langsung
+       mengambil emblem baru tanpa tunggu cache kedaluwarsa. */
+    var __SW_SRC = "const CW='toko-shell-v7';\n" +
+        "const SHELL=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/icon-512-maskable.png','/apple-touch-icon.png','/icon-192.png?v=17','/icon-512.png?v=17','/icon-512-maskable.png?v=17','/apple-touch-icon.png?v=17'];\n" +
         "self.addEventListener('install',function(e){e.waitUntil(caches.open(CW).then(function(c){return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});\n" +
         "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CW}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});\n" +
         "self.addEventListener('fetch',function(e){\n" +
@@ -1996,9 +2000,9 @@ module.exports = function initWebKuota(CTX) {
                        perangkat (dipakai untuk mengembalikan gerbang utuh di web). */
                     related_applications: [{ platform: 'webapp', url: (url && url.origin ? url.origin : '') + '/manifest.webmanifest' }],
                     icons: [
-                        { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-                        { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-                        { src: '/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+                        { src: '/icon-192.png?v=17', sizes: '192x192', type: 'image/png', purpose: 'any' },
+                        { src: '/icon-512.png?v=17', sizes: '512x512', type: 'image/png', purpose: 'any' },
+                        { src: '/icon-512-maskable.png?v=17', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
                     ]
                 };
                 /* 🟩 rev.8: max-age 1800 → 300 dtk (5 menit) supaya manifest baru
@@ -2011,7 +2015,7 @@ module.exports = function initWebKuota(CTX) {
             const __icoB64 = __ICO[pathname];
             if (method === 'GET' && __icoB64) {
                 const __bytes = Uint8Array.from(atob(__icoB64), function (c) { return c.charCodeAt(0); });
-                return new Response(__bytes, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' } });
+                return new Response(__bytes, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' } });
             }
 
             // ---------- DOWNLOAD APK DIHAPUS (🟩 REQ-OWNER 2026-12-11) ----------
@@ -2414,7 +2418,7 @@ module.exports = function initWebKuota(CTX) {
         const __storeRaw = String(storeOverride || NAMA_STORE || 'WebKuota');
         const storeName = escapeHtml(__storeRaw);
         /* 🟩 rev.12: inisial huruf toko DIGANTI logo aplikasi ASLI —
-           header kini merender <img class="hlogo" src="/icon-192.png">. */
+           header kini merender <img class="hlogo" src="/icon-192.png?v=17">. */
         // 🟩 REQ-OWNER (2026-12-03 v2): footer VERSI otomatis — teks awal footer HTML
         //   sudah diisi versi bot asli (mis. v9.27) langsung dari server.
         const __shortNm = (__storeRaw.split(/\s+[Xx\u00d7]\s+/)[0].trim() || 'TOKOPULSA');
@@ -2432,14 +2436,14 @@ module.exports = function initWebKuota(CTX) {
 <!-- 🟩 PWA-APP MODE (2026-12-11): tampilan seperti aplikasi asli —
      installable ke homescreen (Add to Home Screen), jalan STANDALONE tanpa
      address bar browser, ikon app sendiri, status bar transparan di iOS. -->
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest?v=17">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="` + storeName + `">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
-<link rel="icon" href="/icon-512.png" sizes="512x512" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=17">
+<link rel="icon" href="/icon-192.png?v=17" sizes="192x192" type="image/png">
+<link rel="icon" href="/icon-512.png?v=17" sizes="512x512" type="image/png">
 <title>` + storeName + ` — Beli Pulsa, Kuota & PPOB (Tanpa Telegram)</title>
 <style>
 :root{--t1:#12a590;--t2:#0b7f70;--t3:#0d8a7c;--tdk:#086558;--bg:#f1f4f5;--card:#ffffff;--line:#e2ebe8;--txt:#1d3430;--mut:#7d918d;--err:#d64545}
@@ -2791,7 +2795,7 @@ footer{padding:18px 0 92px;text-align:center;color:var(--mut);font-size:11px}
 <body>
 <div id="app">
   <header>
-    <img class="hlogo" src="/icon-192.png" alt="Logo toko">
+    <img class="hlogo" src="/icon-192.png?v=17" alt="Logo toko">
     <div class="hmid"><div class="hgreet" id="greetName">Hai, Selamat Datang</div><div class="hstore" id="storeName">` + storeName + `</div></div>
     <div class="hacts">
       <button class="hbtn" onclick="appRefresh()" aria-label="Segarkan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 8.5A8.5 8.5 0 1 0 21 12.5"/><path d="M21 3.5v5.2h-5.2"/></svg></button>
@@ -3216,7 +3220,7 @@ function renderAuth(){
      ✅ terpasang) saat membuka web di browser. Status kartu mengikuti
      perangkat secara live (rev.10 + probe dua arah rev.11). */
   var __inApp=isStandalone(); /* 🟩 rev.9: hanya DI APLIKASI (standalone) yang dapat gerbang utuh — web SELALU pintu install, walau aplikasi sudah terpasang */
-  var h='<div class="authhero"><img class="alogo" src="/icon-192.png" alt="Logo toko"><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
+  var h='<div class="authhero"><img class="alogo" src="/icon-192.png?v=17" alt="Logo toko"><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
   if(__inApp){
     /* 🟩 rev.7: DI APLIKASI — gerbang UTUH (Masuk/Daftar lengkap); kartu
        install tidak dirender karena aplikasi memang sudah terpasang. */
@@ -3228,7 +3232,7 @@ function renderAuth(){
        "✅ Aplikasi tokopulsa terpasang" (sudah terpasang) — pemilihan varian
        dijalankan updInstAuth(). */
     h+='<div class="card" id="instAuthCard" style="display:none">'+
-       '<div id="instAuthBtnWrap"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button></div>'+
+       '<div id="instAuthBtnWrap"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png?v=17" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button></div>'+
        '<div id="instAuthDone" style="display:none;background:#e9fbf2;border:1.5px solid #25d366;border-radius:14px;padding:14px 12px;text-align:center;color:#0e9d58;font-weight:700;font-size:15.5px">✅ Aplikasi tokopulsa terpasang</div>'+
        '</div>'+
        '<p class="mut center" id="instAuthHint" style="margin:12px 0 4px;line-height:1.75">Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.</p>';
@@ -3805,7 +3809,7 @@ function renderInfo(){
      Di DALAM APLIKASI (standalone) kartu tetap UTUH: tombol hilang otomatis &
      diganti status hijau "✅ Aplikasi sudah terpasang" (#instStatus, awalnya
      display:none — dikendalikan updInstCard()). Logika di blok JS INSTALL APP. */
-  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
+  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png?v=17" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
