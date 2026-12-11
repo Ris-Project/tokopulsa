@@ -1681,15 +1681,10 @@ async function saveCsWebReply(ctx, webUserId, replyText) {
 // Admin menulis teks di bot -> tersimpan ke tabel web_info ->
 // tampil di tab INFORMASI toko web. Web HANYA menampilkan SATU
 // info TERBARU — info baru otomatis MENGGANTIKAN info lama.
-// 🔔 WEB PUSH (v9.99j, 2026-12-11): saat info terkirim, notifikasi
-//    push NATIVE juga di-broadcast ke semua perangkat pengguna toko
-//    web yang mengaktifkan notifikasi (tombol 🔔 di tab Info) —
-//    persis seperti notifikasi aplikasi (Order Kuota), walau browser
-//    ditutup. Gagal push TIDAK PERNAH menggagalkan info (try/catch).
 // ==========================================================
 async function promptWebInfo(ctx) {
     setAdminSession(ctx.from.id, { step: 'await_webinfo_text' });
-    return safeEdit(ctx, `📢 <b>KIRIM INFORMASI KE WEB</b>\n\nTulis informasi yang akan tampil di halaman <b>Informasi</b> toko web.\n\n• Web hanya menampilkan <b>SATU info terbaru</b> — info ini otomatis <b>menggantikan</b> info lama (tidak menumpuk ke bawah).\n• Teks boleh beberapa baris.\n• 🔔 Pengguna web yang mengaktifkan notifikasi otomatis menerima <b>notifikasi di HP</b> mereka.\n\nKetik teks informasinya sekarang:`, { reply_markup: { inline_keyboard: [[DBTN('❌ Batal', 'adm:menu_2')]] } });
+    return safeEdit(ctx, `📢 <b>KIRIM INFORMASI KE WEB</b>\n\nTulis informasi yang akan tampil di halaman <b>Informasi</b> toko web.\n\n• Web hanya menampilkan <b>SATU info terbaru</b> — info ini otomatis <b>menggantikan</b> info lama (tidak menumpuk ke bawah).\n• Teks boleh beberapa baris.\n\nKetik teks informasinya sekarang:`, { reply_markup: { inline_keyboard: [[DBTN('❌ Batal', 'adm:menu_2')]] } });
 }
 async function saveWebInfo(ctx, infoText) {
     try {
@@ -1698,30 +1693,7 @@ async function saveWebInfo(ctx, infoText) {
         await dbRun(`CREATE TABLE IF NOT EXISTS web_info (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, sender TEXT DEFAULT 'Admin', created_at TEXT DEFAULT CURRENT_TIMESTAMP)`).catch(() => {});
         await dbRun(`INSERT INTO web_info (text, sender) VALUES (?, 'Admin')`, [infoText.slice(0, 1500)]);
     }
-    // 🔔 WEB PUSH (v9.99j): broadcast notifikasi ke perangkat pengguna web.
-    let wpRes = null;
-    try {
-        if (typeof globalThis.__WEB_PUSH_BROADCAST === 'function') {
-            const __wpStore = (String(globalThis.__WEBKUOTA_STORE_NAME || 'TOKOPULSA').split(/\s+[Xx×]\s+/)[0].trim().toUpperCase() || 'TOKOPULSA');
-            wpRes = await globalThis.__WEB_PUSH_BROADCAST({
-                title: '📢 ' + __wpStore,
-                body: String(infoText || '').replace(/\s+/g, ' ').trim().slice(0, 180),
-                url: '/',
-                tag: 'webinfo-' + Date.now(),
-            });
-        }
-    } catch (eWp) {
-        console.warn('🔔 [WEBPUSH] broadcast dari Kirim Info Web gagal:', (eWp && eWp.message) || eWp);
-    }
-    let wpNote = '';
-    if (wpRes && wpRes.ok) {
-        wpNote = wpRes.sent > 0
-            ? `\n\n🔔 <b>Notifikasi push terkirim ke ${wpRes.sent} perangkat</b>${wpRes.failed ? ` <i>(${wpRes.failed} gagal di sisi server push)</i>` : ''}${wpRes.removed ? `\n🧹 ${wpRes.removed} langganan mati dibersihkan` : ''}`
-            : `\n\n🔔 Belum ada perangkat yang mengaktifkan notifikasi — pengguna dapat mengaktifkannya di tab <b>Info</b> toko web (tombol 🔔 Aktifkan Notifikasi).`;
-    } else if (wpRes && !wpRes.ok) {
-        wpNote = `\n\n🔔 <b>Notifikasi push gagal dikirim</b> <i>(${escapeHtml(String(wpRes.error || 'kesalahan tidak diketahui').slice(0, 90))})</i> — info tetap tampil di web.`;
-    }
-    return ctxReplyWithBanner(ctx, `✅ <b>Informasi terkirim ke web!</b>\n\n📨 <b>Isi:</b>\n${escapeHtml(infoText)}\n\n🌐 Info ini <b>menggantikan</b> info lama — tampil sebagai info terbaru (satu-satunya) di tab <b>Informasi</b> toko web.${wpNote}`, { reply_markup: { inline_keyboard: [[PBTN('📢 Kirim Lagi', 'adm:webinfo')], [PBTN('🔙 Panel Admin', 'adm:menu_2')]] } });
+    return ctxReplyWithBanner(ctx, `✅ <b>Informasi terkirim ke web!</b>\n\n📨 <b>Isi:</b>\n${escapeHtml(infoText)}\n\n🌐 Info ini <b>menggantikan</b> info lama — tampil sebagai info terbaru (satu-satunya) di tab <b>Informasi</b> toko web.`, { reply_markup: { inline_keyboard: [[PBTN('📢 Kirim Lagi', 'adm:webinfo')], [PBTN('🔙 Panel Admin', 'adm:menu_2')]] } });
 }
 
 // ==========================================================
