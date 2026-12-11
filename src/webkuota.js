@@ -2986,24 +2986,62 @@ function updInstCard(){
   btn.style.display='';
   card.style.display='';
 }
-/* rev.9 (REQ-OWNER 2026-12-11: "kebalik — jangan muncul harusnya, kan sudah
-   pake aplikasi" — membatalkan balikan gerbang utuh rev.8): kartu install di
-   GERBANG tampil SELALU di web (browser), APA PUN status install di perangkat —
-   web memang permanen jadi pintu install aplikasi; Masuk/Daftar hanya di
-   DALAM aplikasi. Kartu hanya disembunyikan saat halaman dibuka dari
-   dalam aplikasi (standalone). */
+/* rev.9 → rev.10 (REQ-OWNER 2026-12-11: "jika sudah di install untuk di web
+   nyah otomatis berubah jadi install aplikasi tokopulsa terpasang") — kartu
+   install di GERBANG tetap SELALU tampil di web (browser); web memang permanen
+   pintu install aplikasi & Masuk/Daftar hanya di dalam aplikasi (rev.9 tetap
+   berlaku). Yang BERUBAH: ISI kartu ikut status perangkat —
+   • aplikasi BELUM terpasang → tombol hijau "📲 Install aplikasi tokopulsa"
+   • aplikasi SUDAH terpasang → status hijau "✅ Aplikasi tokopulsa terpasang"
+     (berganti OTOMATIS, TANPA reload).
+   Deteksi: flag wk_installed (localStorage — ditulis saat event appinstalled
+   & saat aplikasi dibuka standalone) + probe navigator.getInstalledRelatedApps()
+   (menangkap HP yg memasang aplikasi SEBELUM pembaruan ini, flag-nya belum ada). */
+function probeInstalled(){
+  try{
+    if(!navigator.getInstalledRelatedApps)return;
+    navigator.getInstalledRelatedApps().then(function(list){
+      if(list&&list.length&&!appInstalledFlag()){__markAppInstalled();updInstCard();updInstAuth()}
+    }).catch(function(){})
+  }catch(eGP){}
+}
 function updInstAuth(){
   var c=$('instAuthCard');if(!c)return;
-  c.style.display=isStandalone()?'none':'';
+  if(isStandalone()){c.style.display='none';return}
+  var done=__inAppMode();
+  var bw=$('instAuthBtnWrap'),dn=$('instAuthDone'),hp=$('instAuthHint');
+  if(bw)bw.style.display=done?'none':'';
+  if(dn)dn.style.display=done?'':'none';
+  if(hp)hp.innerHTML=done
+    ?'Aplikasi tokopulsa <b>sudah terpasang</b> di HP ini.<br>Buka aplikasinya untuk masuk &amp; belanja ya.'
+    :'Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.';
+  c.style.display='';
+  if(!done)probeInstalled();
 }
 /* rev.5: pantau perubahan display-mode (install selesai di sesi yg sama —
    tombol langsung berganti jadi status tanpa reload). */
 try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard();updInstAuth()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
 function installApp(){
-  if(!__instPrompt){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama');return}
+  if(!__instPrompt){
+    /* 🟩 rev.10: dialog install tidak tersedia — bisa jadi aplikasi SUDAH
+       terpasang (Chrome tak menawarkan prompt lagi). Cek dulu lewat
+       getInstalledRelatedApps: kalau terpasang, kartu langsung berganti status
+       "✅ terpasang"; kalau belum, tampilkan petunjuk manual. */
+    var __manual=function(){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama')};
+    try{
+      if(navigator.getInstalledRelatedApps){
+        navigator.getInstalledRelatedApps().then(function(list){
+          if(list&&list.length){__markAppInstalled();updInstCard();updInstAuth()}
+          else __manual();
+        }).catch(__manual);
+        return;
+      }
+    }catch(eIA){}
+    __manual();return
+  }
   try{__instPrompt.prompt()}catch(eIP){__instPrompt=null;return}
   __instPrompt.userChoice.then(function(ch){
-    if(ch&&ch.outcome==='accepted')toast('Aplikasi berhasil terpasang di layar utama!',true);
+    if(ch&&ch.outcome==='accepted'){toast('Aplikasi berhasil terpasang di layar utama!',true);updInstCard();updInstAuth()}
     __instPrompt=null;updInstCard();
   }).catch(function(){__instPrompt=null});
 }
@@ -3115,7 +3153,14 @@ function renderAuth(){
        hanya bisa dibuka lewat 1x tap tombol (aturan keamanan browser).
      • Flag wk_installed & manifest related_applications TETAP dipertahankan:
        dipakai kartu install di tab Info (status "✅ Aplikasi sudah terpasang")
-       & siap pakai bila nanti butuh deteksi lagi. */
+       & siap pakai bila nanti butuh deteksi lagi.
+   🟩 rev.10 (REQ-OWNER 2026-12-11: "jika sudah di install untuk di web nyah
+     otomatis berubah jadi install aplikasi tokopulsa terpasang") — kartu di
+     gerbang web tetap tampil, tapi ISI-nya OTOMATIS BERUBAH: tombol install
+     jadi status hijau "✅ Aplikasi tokopulsa terpasang" saat aplikasi sudah
+     ada di perangkat (flag wk_installed + getInstalledRelatedApps).
+     TANPA reload — updInstAuth() dipanggil ulang oleh listener appinstalled,
+     matchMedia change & probeInstalled(). */
   var __inApp=isStandalone(); /* 🟩 rev.9: hanya DI APLIKASI (standalone) yang dapat gerbang utuh — web SELALU pintu install, walau aplikasi sudah terpasang */
   var h='<div class="authhero"><div class="alogo">'+esc(init)+'</div><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
   if(__inApp){
@@ -3124,9 +3169,15 @@ function renderAuth(){
     h+='<div class="card authcard"><div class="tabs"><button id="tLogin" class="on" onclick="authTab(0)">Masuk</button><button id="tReg" onclick="authTab(1)">Daftar</button></div><div id="authForm"></div></div>'+
        '<p class="mut center" style="margin:12px 0 4px;line-height:1.75">Login pakai nomor HP & password.<br>Belum punya akun? Tap <b>Daftar</b>.</p>';
   }else{
-    /* 🟩 rev.7: DI WEB (browser) — TANPA login/daftar, langsung ajakan install */
-    h+='<div class="card" id="instAuthCard" style="display:none"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button></div>'+
-       '<p class="mut center" style="margin:12px 0 4px;line-height:1.75">Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.</p>';
+    /* 🟩 rev.10: DI WEB (browser) — tetap TANPA login/daftar. Kartu install
+       berisi 2 varian: tombol install (belum terpasang) & status hijau
+       "✅ Aplikasi tokopulsa terpasang" (sudah terpasang) — pemilihan varian
+       dijalankan updInstAuth(). */
+    h+='<div class="card" id="instAuthCard" style="display:none">'+
+       '<div id="instAuthBtnWrap"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button></div>'+
+       '<div id="instAuthDone" style="display:none;background:#e9fbf2;border:1.5px solid #25d366;border-radius:14px;padding:14px 12px;text-align:center;color:#0e9d58;font-weight:700;font-size:15.5px">✅ Aplikasi tokopulsa terpasang</div>'+
+       '</div>'+
+       '<p class="mut center" id="instAuthHint" style="margin:12px 0 4px;line-height:1.75">Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.</p>';
   }
   /* 🟩 REQ-OWNER (2026-12-10): tombol SALURAN WHATSAPP di GERBANG — tampil untuk
      SEMUA pengunjung (sebelum login), tepat di bawah bantuan login. Gaya outline
