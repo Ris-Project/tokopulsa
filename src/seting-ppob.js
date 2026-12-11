@@ -49,7 +49,7 @@ module.exports = {
 
     // 🛒 [URL WEB TOKO] — URL tombol "🛒 Belanja di Web" pada notip channel
     //    (v9.58: pindahan dari seting.json). Ganti link di SINI saja.
-    URL_WEB_TOKO: "https://tokopulsa.riswanxproject.workers.dev/",
+    URL_WEB_TOKO: "https://toko.pulsax.my.id/",
 
     // ⚡ [OKECONNECT H2H] fallback bila seting.json kosong
     OKEC_MEMBER_ID: "OK831307",
