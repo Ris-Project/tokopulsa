@@ -1929,7 +1929,7 @@ module.exports = function initWebKuota(CTX) {
        menampilkan ikon lama): CACHE-BUSTING — semua URL ikon diberi ?v=17,
        cache ikon 7 hari -> 1 jam, shell cache -> v7 agar perangkat langsung
        mengambil emblem baru tanpa tunggu cache kedaluwarsa. */
-    var __SW_SRC = "const CW='toko-shell-v8';\n" +
+    var __SW_SRC = "const CW='toko-shell-v9';\n" +
         "const SHELL=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/icon-512-maskable.png','/apple-touch-icon.png','/icon-192.png?v=17','/icon-512.png?v=17','/icon-512-maskable.png?v=17','/apple-touch-icon.png?v=17'];\n" +
         "self.addEventListener('install',function(e){e.waitUntil(caches.open(CW).then(function(c){return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});\n" +
         "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CW}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});\n" +
@@ -2996,48 +2996,57 @@ function __markAppInstalled(){try{localStorage.setItem('wk_installed','1')}catch
    ada bukti aplikasi TIDAK terpasang (probe getInstalledRelatedApps kosong
    di browser ATAU prompt install muncul lagi), sehingga web langsung balik
    menampilkan tombol "Install aplikasi tokopulsa". */
-function __clearAppInstalled(){try{localStorage.removeItem('wk_installed')}catch(e){}}
-/* 🟩 rev.18 (REQ-OWNER 2026-12-11: "sudah di install tapi suruh install lagi ko
-   status nya gk rubah") — PENANDA MANUAL "sudah terpasang". Di browser selain
-   Chrome (OPPO/ColorOS, UC, dll.) navigator.getInstalledRelatedApps() TIDAK ada
-   & event appinstalled sering tidak di-emit saat install lewat menu browser →
-   deteksi otomatis tidak pernah berhasil & web terus menyuruh install.
-   Penanda manual dipasang lewat link "Sudah install tapi status belum berubah?
-   Ketuk di sini" (gerbang & kartu Info). Penanda manual TIDAK dihapus otomatis
-   oleh probe/beforeinstallprompt (keputusan user eksplisit); hanya bisa
-   dihapus lewat link "Status salah? Hapus penanda ini" di status terpasang. */
-function __manualInstalledFlag(){try{return localStorage.getItem('wk_installed_manual')==='1'}catch(e){return false}}
-function markInstalledManually(){try{localStorage.setItem('wk_installed_manual','1')}catch(e){}toast('Siap! Status aplikasi tokopulsa: sudah terpasang',true);updInstCard();updInstAuth()}
-function clearInstalledManually(){try{localStorage.removeItem('wk_installed_manual')}catch(e){}toast('Penanda terpasang dihapus — tombol install tampil lagi');updInstCard();updInstAuth()}
-function appInstalledFlag(){try{return localStorage.getItem('wk_installed')==='1'||localStorage.getItem('wk_installed_manual')==='1'}catch(e){return false}}
+function __clearAppInstalled(){try{localStorage.removeItem('wk_installed');localStorage.removeItem('wk_installed_ts')}catch(e){}}
+/* 🟩 rev.19 (REQ-OWNER 2026-12-11: "jagan manual — jika aplikasi di install
+   otomatis di web nyah trus menampilkan aplikasi sudah terpasang dan sebalik
+   nyah jika aplikasi di hapus otomatis suruh intall aplikasi lagi") — SEMUA
+   OTOMATIS, link penanda manual rev.18 DICABUT. Saluran deteksi otomatis:
+   1) appinstalled → flag dipasang begitu instalasi selesai.
+   2) display-mode (standalone/fullscreen/minimal-ui) → halaman dibuka di
+      jendela aplikasi = pasti terpasang → flag otomatis.
+   3) probe navigator.getInstalledRelatedApps (Chrome/Samsung Internet):
+      ada → pasang flag; kosong → HAPUS flag (aplikasi dihapus), dengan
+      PELINDUNG 90 dtk — setelah prompt diterima WebAPK butuh beberapa dtk
+      terdaftar; tanpa pelindung, probe cepat menghapus flag baru (gejala
+      "status tidak berubah" di sesi instalasi).
+   4) beforeinstallprompt TIDAK lagi menghapus flag (rev.11 dicabut): di
+      browser OEM (OPPO/ColorOS, UC) prompt bisa menyala walau shortcut
+      aplikasi ada — menghapus flag di situ membuat web balik minta install
+      padahal aplikasi terpasang. Penghapusan hanya lewat probe. */
+function __markAppInstalled(){try{localStorage.setItem('wk_installed','1');localStorage.setItem('wk_installed_ts',String(Date.now()))}catch(e){}}
+function appInstalledFlag(){try{return localStorage.getItem('wk_installed')==='1'}catch(e){return false}}
 function __inAppMode(){return isStandalone()||appInstalledFlag()}
 window.addEventListener('beforeinstallprompt',function(e){
   e.preventDefault();__instPrompt=e;
-  /* 🟩 rev.11: prompt install MUNCUL LAGI = aplikasi TIDAK terpasang di
-     perangkat (browser hanya menawarkan prompt saat app belum ada) —
-     flag basi dihapus agar kartu langsung balik ke tombol install. */
-  if(appInstalledFlag()){__clearAppInstalled()}
+  /* 🟩 rev.19: TIDAK lagi menghapus flag di sini — di browser OEM prompt
+     bisa menyala walau shortcut aplikasi ada; penghapusan flag hanya
+     lewat probe getInstalledRelatedApps (buktinya lebih kuat). */
   updInstCard();updInstAuth();
 });
 window.addEventListener('appinstalled',function(){__instPrompt=null;__markAppInstalled();updInstCard();updInstAuth()});
-function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
+function isStandalone(){try{
+  if(window.navigator.standalone===true)return true;
+  if(!window.matchMedia)return false;
+  /* 🟩 rev.19: standalone + fullscreen + minimal-ui — sebagian browser OEM
+     membuka shortcut layar utama dgn display-mode fullscreen/minimal-ui,
+     bukan standalone → jendela aplikasi tetap dikenali otomatis. */
+  return window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: minimal-ui)').matches
+}catch(e){return false}}
 /* rev.8: di dalam APLIKASI langsung catat flag (sekali jalan saat script load) */
 if(isStandalone())__markAppInstalled();
 function updInstCard(){
-  var card=$('instCard'),btn=$('instBtn'),st=$('instStatus'),hp=$('instHelp');if(!card||!btn)return;
+  var card=$('instCard'),btn=$('instBtn'),st=$('instStatus');if(!card||!btn)return;
   if(__inAppMode()){
     /* rev.8: di aplikasi ATAU saat aplikasi sudah terpasang di perangkat →
        tombol hilang, status hijau tampil (kartu tetap utuh). */
     btn.style.display='none';
     if(st)st.style.display='';
-    if(hp)hp.style.display='none';
     card.style.display='';
     return;
   }
   /* di WEB (belum terpasang): tombol install tampil, status disembunyikan */
   if(st)st.style.display='none';
   btn.style.display='';
-  if(hp)hp.style.display='';
   card.style.display='';
 }
 /* rev.9 → rev.10 (REQ-OWNER 2026-12-11: "jika sudah di install untuk di web
@@ -3064,7 +3073,13 @@ function probeInstalled(){
     navigator.getInstalledRelatedApps().then(function(list){
       var inst=!!(list&&list.length);
       if(inst&&!appInstalledFlag()){__markAppInstalled();updInstCard();updInstAuth()}
-      else if(!inst&&!isStandalone()&&appInstalledFlag()){__clearAppInstalled();updInstCard();updInstAuth()}
+      else if(!inst&&!isStandalone()&&appInstalledFlag()){
+        /* 🟩 rev.19: pelindung 90 dtk — flag yang BARU dipasang (instalasi baru
+           selesai tapi WebAPK belum terdaftar ke Chrome) tidak langsung
+           dihapus oleh probe yang hasilnya masih kosong. */
+        var __ts=parseInt(localStorage.getItem('wk_installed_ts')||'0',10)||0;
+        if(__now-__ts>90000){__clearAppInstalled();updInstCard();updInstAuth()}
+      }
     }).catch(function(){})
   }catch(eGP){}
 }
@@ -3079,24 +3094,23 @@ function updInstAuth(){
   var bw=$('instAuthBtnWrap'),dn=$('instAuthDone'),hp=$('instAuthHint');
   if(bw)bw.style.display=done?'none':'';
   if(dn)dn.style.display=done?'':'none';
-  /* 🟩 rev.18: link PENANDA MANUAL — utk browser tanpa getInstalledRelatedApps
-     (OPPO/ColorOS, UC, dll.) di mana deteksi otomatis tidak berfungsi. */
+  /* 🟩 rev.19: teks petunjuk polos — tanpa link penanda manual (dicabut). */
   if(hp)hp.innerHTML=done
-    ?'Aplikasi tokopulsa <b>sudah terpasang</b> di HP ini.<br>Buka aplikasinya untuk masuk &amp; belanja ya.'+(__manualInstalledFlag()?'<br><a href="#" onclick="clearInstalledManually();return false" style="display:inline-block;margin-top:6px;font-size:12px;font-weight:600;color:#8a9a90;text-decoration:underline">Status salah? Hapus penanda ini</a>':'')
-    :'Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.<br><a href="#" onclick="markInstalledManually();return false" style="color:#0e9d58;font-weight:700;text-decoration:underline">Sudah install tapi status belum berubah? Ketuk di sini</a>';
+    ?'Aplikasi tokopulsa <b>sudah terpasang</b> di HP ini.<br>Buka aplikasinya untuk masuk &amp; belanja ya.'
+    :'Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.';
   c.style.display='';
   probeInstalled(); /* 🟩 rev.11: probe SELALU jalan di web — juga saat status "terpasang" supaya aplikasi yg dihapus langsung ketahuan */
 }
 /* rev.5: pantau perubahan display-mode (install selesai di sesi yg sama —
    tombol langsung berganti jadi status tanpa reload). */
-try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard();updInstAuth()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
+try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)');var __dmFn=function(){updInstCard();updInstAuth()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
 function installApp(){
   if(!__instPrompt){
     /* 🟩 rev.10: dialog install tidak tersedia — bisa jadi aplikasi SUDAH
        terpasang (Chrome tak menawarkan prompt lagi). Cek dulu lewat
        getInstalledRelatedApps: kalau terpasang, kartu langsung berganti status
        "✅ terpasang"; kalau belum, tampilkan petunjuk manual. */
-    var __manual=function(){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama. Sudah install tapi belum terdeteksi? Ketuk link hijau "status belum berubah" di bawah ya')};
+    var __manual=function(){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama')};
     try{
       if(navigator.getInstalledRelatedApps){
         navigator.getInstalledRelatedApps().then(function(list){
@@ -3825,7 +3839,7 @@ function renderInfo(){
      Di DALAM APLIKASI (standalone) kartu tetap UTUH: tombol hilang otomatis &
      diganti status hijau "✅ Aplikasi sudah terpasang" (#instStatus, awalnya
      display:none — dikendalikan updInstCard()). Logika di blok JS INSTALL APP. */
-  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png?v=17" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p><a id="instHelp" href="#" onclick="markInstalledManually();return false" style="display:none;margin-top:10px;text-align:center;font-size:12.5px;font-weight:700;color:#0e9d58;text-decoration:underline">Sudah install tapi status belum berubah? Ketuk di sini</a></div>';
+  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png?v=17" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
