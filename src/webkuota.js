@@ -2967,7 +2967,7 @@ function __markAppInstalled(){try{localStorage.setItem('wk_installed','1')}catch
 function appInstalledFlag(){try{return localStorage.getItem('wk_installed')==='1'}catch(e){return false}}
 function __inAppMode(){return isStandalone()||appInstalledFlag()}
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard();updInstAuth()});
-window.addEventListener('appinstalled',function(){__instPrompt=null;__markAppInstalled();updInstCard();if($('instAuthCard'))renderAuth()});
+window.addEventListener('appinstalled',function(){__instPrompt=null;__markAppInstalled();updInstCard();updInstAuth()});
 function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
 /* rev.8: di dalam APLIKASI langsung catat flag (sekali jalan saat script load) */
 if(isStandalone())__markAppInstalled();
@@ -2986,28 +2986,19 @@ function updInstCard(){
   btn.style.display='';
   card.style.display='';
 }
-/* rev.6/rev.8: kartu install di GERBANG (sebelum login) — hanya untuk browser
-   yang aplikasinya BELUM terpasang di perangkat. Bila sudah terpasang
-   (standalone ATAU flag tercatat) kartu disembunyikan dan renderAuth menampilkan
-   GERBANG UTUH (Masuk/Daftar kembali normal di web). */
+/* rev.9 (REQ-OWNER 2026-12-11: "kebalik — jangan muncul harusnya, kan sudah
+   pake aplikasi" — membatalkan balikan gerbang utuh rev.8): kartu install di
+   GERBANG tampil SELALU di web (browser), APA PUN status install di perangkat —
+   web memang permanen jadi pintu install aplikasi; Masuk/Daftar hanya di
+   DALAM aplikasi. Kartu hanya disembunyikan saat halaman dibuka dari
+   dalam aplikasi (standalone). */
 function updInstAuth(){
   var c=$('instAuthCard');if(!c)return;
-  if(__inAppMode()){c.style.display='none';return}
-  c.style.display='';
-  /* 🟩 rev.8: deteksi RESMI Chrome — bila aplikasi sudah terpasang di perangkat
-     ini tapi flag belum tercatat (mis. install dilakukan sebelum update ini),
-     tandai flag lalu render GERBANG UTUH (halaman web tidak "tetep gituh"). */
-  try{
-    if(navigator.getInstalledRelatedApps){
-      navigator.getInstalledRelatedApps().then(function(ra){
-        if(ra&&ra.length){__markAppInstalled();if($('instAuthCard'))renderAuth()}
-      }).catch(function(eGRA2){});
-    }
-  }catch(eGRA){}
+  c.style.display=isStandalone()?'none':'';
 }
 /* rev.5: pantau perubahan display-mode (install selesai di sesi yg sama —
    tombol langsung berganti jadi status tanpa reload). */
-try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard();if($('instAuthCard')&&__inAppMode())renderAuth();else updInstAuth()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
+try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard();updInstAuth()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
 function installApp(){
   if(!__instPrompt){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama');return}
   try{__instPrompt.prompt()}catch(eIP){__instPrompt=null;return}
@@ -3110,21 +3101,22 @@ function renderAuth(){
   /* 🟩 REQ-OWNER (2026-12-03): GERBANG disederhanakan — teks hero cukup nama toko
      "TOKOPULSA X ORDERKUOTA" (tagline 2 baris dihapus), BANNER GAMBAR ASLI dipasang
      tepat di bawah nama, teks bantuan login dipecah jadi 2 baris. */
-  /* 🟩 rev.7 (REQ-OWNER 2026-12-11): "hapus gerbang login dan daftar nya kn
-     sekarang pake aplikasi, untuk aplikasi tetep utuh" —
-     • DI WEB (browser, aplikasi BELUM terpasang): form MASUK/DAFTAR DIHAPUS
-       dari gerbang. Pengunjung web langsung disodori AJAKAN INSTALL APLIKASI
-       tokopulsa saja (kartu hijau) — web kini murni pintu masuk memasang
-       aplikasi. User ber-sesi aktif tetap masuk web normal (boot → /api/me OK).
-     • rev.8: begitu aplikasi TERPASANG di perangkat (flag localStorage atau
-       getInstalledRelatedApps), web di browser kembali ke GERBANG UTUH —
-       Masuk/Daftar tampil normal lagi (tidak "tetep gituh" selamanya).
-     • DI APLIKASI (standalone/terpasang): gerbang TETAP UTUH — kartu
-       Masuk/Daftar lengkap persis seperti sebelumnya (sumber utama login &
-       pendaftaran sekarang lewat aplikasi).
-     Catatan teknis rev.6 tetap berlaku: dialog install bawaan browser hanya
-     bisa dibuka lewat 1x tap tombol (aturan keamanan browser). */
-  var __inApp=__inAppMode(); /* 🟩 rev.8: standalone ATAU aplikasi sudah terpasang di perangkat (flag) */
+  /* 🟩 rev.9 (REQ-OWNER 2026-12-11: "kebalik — jangan muncul harusnya, kan
+     sudah pake aplikasi" — MENGUBALIKAN rev.8) —
+     • DI WEB (browser): SELALU tanpa Masuk/Daftar, APA PUN status install di
+       perangkat — web permanen jadi pintu INSTALL APLIKASI tokopulsa
+       (kartu hijau) + saluran WA. rev.8 (gerbang utuh kembali di web saat
+       aplikasi terpasang) DIBATALKAN karena arahnya keliru.
+     • DI APLIKASI (standalone): gerbang TETAP UTUH — Masuk/Daftar lengkap,
+       satu-satunya tempat login & pendaftaran.
+     • User ber-sesi aktif yang buka web di browser tetap masuk normal
+       (boot → /api/me OK) — gerbang hanya untuk pengunjung tanpa sesi.
+     • Catatan teknis rev.6 tetap berlaku: dialog install bawaan browser
+       hanya bisa dibuka lewat 1x tap tombol (aturan keamanan browser).
+     • Flag wk_installed & manifest related_applications TETAP dipertahankan:
+       dipakai kartu install di tab Info (status "✅ Aplikasi sudah terpasang")
+       & siap pakai bila nanti butuh deteksi lagi. */
+  var __inApp=isStandalone(); /* 🟩 rev.9: hanya DI APLIKASI (standalone) yang dapat gerbang utuh — web SELALU pintu install, walau aplikasi sudah terpasang */
   var h='<div class="authhero"><div class="alogo">'+esc(init)+'</div><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
   if(__inApp){
     /* 🟩 rev.7: DI APLIKASI — gerbang UTUH (Masuk/Daftar lengkap); kartu
