@@ -362,201 +362,6 @@ module.exports = function initWebKuota(CTX) {
         };
     }
 
-    // ======================================================
-    // 🔔 WEB PUSH NOTIFIKASI (2026-12-11, v9.99j) — TOKOPULSA
-    // ------------------------------------------------------
-    // Admin kirim info via bot ("📰 Kirim Info Web") → SEMUA pengguna toko
-    // web yang menekan tombol "🔔 Aktifkan Notifikasi" menerima notifikasi
-    // NATIVE di HP (Android/iOS/desktop) — persis seperti notifikasi
-    // aplikasi (contoh: aplikasi Order Kuota), walau browser/aplikasi web
-    // sedang ditutup.
-    //
-    // Implementasi Web Push Protocol lengkap TANPA library eksternal
-    // (murni WebCrypto, jalan di Workers & Node 18+):
-    //   • RFC 8291 — enkripsi payload aes128gcm (ECDH P-256 ephemeral +
-    //     HKDF + AES-128-GCM, header 86 byte: salt|rs|idlen|pubkey).
-    //   • VAPID — JWT ES256 (ECDSA P-256, tanda tangan raw r||s/P1363).
-    //   • RFC 8030 — POST ke endpoint push (FCM/Mozilla) dgn TTL+Urgency.
-    // Terverifikasi interop dgn library referensi "web-push"/http_ece
-    // (enkripsi kita bisa didekrip referensi, JWT dgn Node crypto).
-    // Kunci VAPID dibuat sekali otomatis & disimpan di bot_settings
-    // (webpush_vapid_priv JWK + webpush_vapid_pub raw base64url).
-    // ======================================================
-    const WP_TAG = 'WEBPUSH';
-    const WP_VAPID_SUB = 'mailto:admin@tokopulsa.app';
-    const WP_SUBS_MAX = 400;              // batas langganan per broadcast (hemat CPU DO)
-    let __wpTableOk = false;
-    let __wpVapidCache = null;            // {priv: JWK, pub: base64url raw 65 byte}
-
-    function __wpB64uEncode(input) {
-        let bytes;
-        if (typeof input === 'string') bytes = new TextEncoder().encode(input);
-        else bytes = new Uint8Array(input);
-        let bin = '';
-        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }
-    function __wpB64uDecode(s) {
-        s = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
-        while (s.length % 4) s += '=';
-        const bin = atob(s);
-        const out = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-        return out;
-    }
-
-    // Tabel langganan dibuat malas (sekali per boot DO) — gagal tidak pernah
-    // mengganggu halaman toko (pola sama dgn CREATE web_info di ensureInit).
-    async function __wpEnsureTable() {
-        if (__wpTableOk) return;
-        try {
-            await dbRun(`CREATE TABLE IF NOT EXISTS web_push_subs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                endpoint TEXT NOT NULL,
-                p256dh TEXT NOT NULL,
-                auth TEXT NOT NULL,
-                user_agent TEXT DEFAULT '',
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
-            )`);
-            await dbRun(`CREATE UNIQUE INDEX IF NOT EXISTS idx_wpush_endpoint ON web_push_subs (endpoint)`).catch(() => {});
-            await dbRun(`CREATE INDEX IF NOT EXISTS idx_wpush_user ON web_push_subs (user_id)`).catch(() => {});
-            __wpTableOk = true;
-        } catch (eT) { __warnKuota(eT, 'CREATE web_push_subs'); }
-    }
-
-    // Kunci VAPID: ambil dari bot_settings, atau buat sekali & simpan.
-    async function wpGetVapid() {
-        if (__wpVapidCache) return __wpVapidCache;
-        try {
-            const r1 = await dbGet(`SELECT value FROM bot_settings WHERE key = 'webpush_vapid_priv'`);
-            const r2 = await dbGet(`SELECT value FROM bot_settings WHERE key = 'webpush_vapid_pub'`);
-            if (r1 && r2 && r1.value && r2.value) {
-                __wpVapidCache = { priv: JSON.parse(r1.value), pub: r2.value };
-                return __wpVapidCache;
-            }
-        } catch (eR) { /* buat baru di bawah */ }
-        const subtle = globalThis.crypto && globalThis.crypto.subtle;
-        if (!subtle) throw new Error('WebCrypto tidak tersedia di runtime ini');
-        const pair = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
-        const privJwk = await subtle.exportKey('jwk', pair.privateKey);
-        const pubRaw = await subtle.exportKey('raw', pair.publicKey);
-        const pubB64u = __wpB64uEncode(pubRaw);
-        try {
-            await dbRun(`INSERT OR REPLACE INTO bot_settings (key, value, type) VALUES ('webpush_vapid_priv', ?, 'text')`, [JSON.stringify(privJwk)]);
-            await dbRun(`INSERT OR REPLACE INTO bot_settings (key, value, type) VALUES ('webpush_vapid_pub', ?, 'text')`, [pubB64u]);
-        } catch (eW) { __warnKuota(eW, 'SAVE vapid keys'); }
-        __wpVapidCache = { priv: privJwk, pub: pubB64u };
-        console.log('🔔 [' + WP_TAG + '] kunci VAPID baru dibuat & disimpan (pub: ' + pubB64u.slice(0, 12) + '...)');
-        return __wpVapidCache;
-    }
-
-    // JWT VAPID (ES256, signature raw r||s 64 byte = format JWT)
-    async function wpJwt(privJwk, claims) {
-        const subtle = globalThis.crypto.subtle;
-        const enc = new TextEncoder();
-        const head = __wpB64uEncode(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-        const body = __wpB64uEncode(enc.encode(JSON.stringify(claims)));
-        const data = head + '.' + body;
-        const key = await subtle.importKey('jwk', privJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-        const sig = await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(data));
-        return data + '.' + __wpB64uEncode(sig);
-    }
-
-    // Enkripsi payload per RFC 8291 (aes128gcm) — teruji interop dgn
-    // referensi web-push/http_ece (scripts/wpushtest/test-interop.js).
-    async function wpEncrypt(sub, payloadObj) {
-        const subtle = globalThis.crypto.subtle;
-        const enc = new TextEncoder();
-        const uaPubRaw = __wpB64uDecode(sub.p256dh);          // kunci pub user (65 byte)
-        const authRaw = __wpB64uDecode(sub.auth);             // auth secret user (16 byte)
-        const uaKey = await subtle.importKey('raw', uaPubRaw, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
-        const eph = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-        const ephPubRaw = new Uint8Array(await subtle.exportKey('raw', eph.publicKey));
-        const shared = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
-        // IKM = HKDF(salt=authSecret, ikm=shared, info="WebPush: info\0"+uaPub+asPub, 32)
-        const infoBytes = new Uint8Array(14 + 65 + 65);
-        infoBytes.set(enc.encode('WebPush: info\0'), 0);
-        infoBytes.set(uaPubRaw, 14);
-        infoBytes.set(ephPubRaw, 79);
-        const sharedKey = await subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits']);
-        const ikm = new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: authRaw, info: infoBytes }, sharedKey, 256));
-        const ikmKey = await subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
-        const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
-        const cek = new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('Content-Encoding: aes128gcm\0') }, ikmKey, 128));
-        const nonce = new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('Content-Encoding: nonce\0') }, ikmKey, 96));
-        // plaintext = payload || 0x02 (delimiter padding, 1 record terakhir)
-        const ptBytes = enc.encode(JSON.stringify(payloadObj));
-        const pt = new Uint8Array(ptBytes.length + 1);
-        pt.set(ptBytes, 0);
-        pt[ptBytes.length] = 0x02;
-        const cekKey = await subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
-        const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, cekKey, pt));
-        // header aes128gcm: salt(16) | rs(4 BE = 4096) | idlen(1 = 65) | pubkey ephemeral (65)
-        const header = new Uint8Array(86);
-        header.set(salt, 0);
-        new DataView(header.buffer).setUint32(16, 4096);
-        header[20] = 65;
-        header.set(ephPubRaw, 21);
-        const out = new Uint8Array(header.length + ct.length);
-        out.set(header, 0);
-        out.set(ct, header.length);
-        return out;
-    }
-
-    // Kirim 1 notifikasi ke 1 langganan. dead=true berarti langganan mati
-    // (endpoint dihapus server push) → dibersihkan dari DB oleh broadcast.
-    async function wpSendOne(sub, payloadObj) {
-        const vapid = await wpGetVapid();
-        let aud = 'https://fcm.googleapis.com';
-        try { aud = new URL(String(sub.endpoint)).origin; } catch (eU) {}
-        const claims = { aud, exp: Math.floor(Date.now() / 1000) + 43200, sub: WP_VAPID_SUB };
-        const jwt = await wpJwt(vapid.priv, claims);
-        const body = await wpEncrypt(sub, payloadObj);
-        const res = await fetch(String(sub.endpoint), {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/octet-stream',
-                'Content-Encoding': 'aes128gcm',
-                'TTL': '3600',
-                'Urgency': 'high',
-                'Authorization': 'vapid t=' + jwt + ', k=' + vapid.pub,
-            },
-            body,
-        });
-        const status = res.status;
-        return { ok: status >= 200 && status < 300, status, dead: (status === 404 || status === 410 || status === 401 || status === 403) };
-    }
-
-    // Broadcast ke semua langganan. Dipanggil:
-    //   • modules/ppob.js saveWebInfo() saat admin kirim "📰 Kirim Info Web"
-    //     (via globalThis.__WEB_PUSH_BROADCAST).
-    async function wpBroadcast(payloadObj) {
-        try {
-            await __wpEnsureTable();
-            // pangkas langganan tua >60 hari (endpoint sering dirotasi browser)
-            try { await dbRun(`DELETE FROM web_push_subs WHERE created_at < datetime('now','-60 days')`); } catch (ePr) {}
-            const rows = await dbAll(`SELECT id, endpoint, p256dh, auth FROM web_push_subs ORDER BY id DESC LIMIT ?`, [WP_SUBS_MAX]);
-            let sent = 0, failed = 0, removed = 0;
-            for (const r of rows) {
-                try {
-                    const res = await wpSendOne(r, payloadObj);
-                    if (res.ok) sent++;
-                    else if (res.dead) { try { await dbRun(`DELETE FROM web_push_subs WHERE id = ?`, [r.id]); removed++; } catch (eD) { failed++; } }
-                    else failed++;
-                } catch (eS) { failed++; }
-            }
-            console.log('🔔 [' + WP_TAG + '] broadcast:', JSON.stringify({ total: rows.length, sent, failed, removed, judul: String(payloadObj && payloadObj.title || '') }));
-            return { ok: true, total: rows.length, sent, failed, removed };
-        } catch (eB) {
-            console.error('🔔 [' + WP_TAG + '] broadcast gagal:', (eB && eB.message) || eB);
-            return { ok: false, error: (eB && eB.message) || String(eB), total: 0, sent: 0, failed: 0, removed: 0 };
-        }
-    }
-    // Hook lintas-modul: dipakai modules/ppob.js (Kirim Info Web).
-    globalThis.__WEB_PUSH_BROADCAST = wpBroadcast;
-
-    // ======================================================
     // 🟩 v9.68 ANTI-LATCH DB (2026-12-06): dulu, bila DO boot SAAT kuota tulis
     //   habis, `new Database()` gagal -> wkdb tetap null -> __initPromise
     //   terpasang SELAMANYA -> walau kuota sudah reset (00:00 UTC = 07:00 WIB),
@@ -2124,7 +1929,7 @@ module.exports = function initWebKuota(CTX) {
        menampilkan ikon lama): CACHE-BUSTING — semua URL ikon diberi ?v=17,
        cache ikon 7 hari -> 1 jam, shell cache -> v7 agar perangkat langsung
        mengambil emblem baru tanpa tunggu cache kedaluwarsa. */
-    var __SW_SRC = "const CW='toko-shell-v10';\n" +
+    var __SW_SRC = "const CW='toko-shell-v9';\n" +
         "const SHELL=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/icon-512-maskable.png','/apple-touch-icon.png','/icon-192.png?v=17','/icon-512.png?v=17','/icon-512-maskable.png?v=17','/apple-touch-icon.png?v=17'];\n" +
         "self.addEventListener('install',function(e){e.waitUntil(caches.open(CW).then(function(c){return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});\n" +
         "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CW}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});\n" +
@@ -2141,19 +1946,6 @@ module.exports = function initWebKuota(CTX) {
         "  e.respondWith(caches.match(q).then(function(m){return m||fetch(q).then(function(r){try{caches.open(CW).then(function(c){c.put(q,r.clone())})}catch(eX){}return r})}));\n" +
         "  return;\n" +
         " }\n" +
-        "self.addEventListener('push',function(e){\n" +
-        " var d={};\n" +
-        " try{ if(e.data){ d=e.data.json(); } }catch(err){ try{ d={title:'Info Baru',body:(e.data&&e.data.text())||''}; }catch(e2){} }\n" +
-        " var t=(d&&d.title)||'Info Baru'; var b=(d&&d.body)||'';\n" +
-        " e.waitUntil(self.registration.showNotification(t,{body:b,icon:(d&&d.icon)||'/icon-192.png?v=17',badge:'/icon-192.png?v=17',tag:(d&&d.tag)||('wk-info-'+Date.now()),renotify:true,vibrate:[120,60,120],data:{url:(d&&d.url)||'/'}}));\n" +
-        "});\n" +
-        "self.addEventListener('notificationclick',function(e){\n" +
-        " e.notification.close();\n" +
-        " var u=(e.notification.data&&e.notification.data.url)||'/';\n" +
-        " e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(function(ws){\n" +
-        "  for(var i=0;i<ws.length;i++){ try{ if(ws[i].url.indexOf(u)>=0) return ws[i].focus(); }catch(eF){} }\n" +
-        "  return clients.openWindow(u);\n" +
-        " }));\n" +
         "});\n";
 
     async function handleWebKuotaRequest(request, url) {
@@ -2468,49 +2260,6 @@ module.exports = function initWebKuota(CTX) {
                 if (token) { try { await dbRun(`DELETE FROM web_sessions WHERE token = ?`, [token]); } catch (e) {} }
                 return json({ ok: true });
             }
-            // ---------- 🔔 WEB PUSH (2026-12-11, v9.99j) ----------
-            // Rute push dibuka untuk TAMU & user login (sebelum tembok auth):
-            // notifikasi bisa diaktifkan tanpa masuk dulu. user_id diisi bila
-            // ada sesi (berguna utk kebijakan per-user di masa depan).
-            if (route === 'push/vapid' && method === 'GET') {
-                try {
-                    const v = await wpGetVapid();
-                    return json({ ok: true, vapid: v.pub });
-                } catch (eV) {
-                    return json({ ok: false, error: 'Kunci push belum siap. Coba lagi sebentar.' }, 500);
-                }
-            }
-            if (route === 'push/subscribe' && method === 'POST') {
-                if (!rateLimit(ip, 'wpsub', 20, 60000)) return json({ ok: false, error: 'Terlalu banyak permintaan. Coba lagi nanti.' }, 429);
-                const body = await readJsonBody(request);
-                const endpoint = String((body && body.endpoint) || '');
-                const keys = (body && body.keys) || {};
-                const p256dh = String(keys.p256dh || '');
-                const auth = String(keys.auth || '');
-                if (!/^https?:\/\//i.test(endpoint) || !p256dh || !auth) return json({ ok: false, error: 'Data langganan tidak lengkap.' }, 400);
-                if (endpoint.length > 800 || p256dh.length > 400 || auth.length > 400) return json({ ok: false, error: 'Data langganan tidak valid.' }, 400);
-                await __wpEnsureTable();
-                const ua = ((request.headers && request.headers.get && request.headers.get('user-agent')) || '').slice(0, 160);
-                await dbRun(`INSERT OR REPLACE INTO web_push_subs (user_id, endpoint, p256dh, auth, user_agent) VALUES (?, ?, ?, ?, ?)`,
-                    [authUser ? authUser.id : null, endpoint, p256dh, auth, ua]);
-                return json({ ok: true });
-            }
-            if (route === 'push/unsubscribe' && method === 'POST') {
-                const body = await readJsonBody(request);
-                const endpoint = String((body && body.endpoint) || '').slice(0, 800);
-                if (endpoint) { try { await dbRun(`DELETE FROM web_push_subs WHERE endpoint = ?`, [endpoint]); } catch (eDel) {} }
-                return json({ ok: true });
-            }
-            if (route === 'push/check' && method === 'POST') {
-                const body = await readJsonBody(request);
-                const endpoint = String((body && body.endpoint) || '').slice(0, 800);
-                if (!endpoint) return json({ ok: true, subscribed: false });
-                try {
-                    const row = await dbGet(`SELECT id FROM web_push_subs WHERE endpoint = ?`, [endpoint]);
-                    return json({ ok: true, subscribed: !!row });
-                } catch (eChk) { return json({ ok: true, subscribed: false }); }
-            }
-
             if (!authUser || authUser.blocked) return json({ ok: false, error: 'Sesi berakhir. Silakan masuk kembali.' }, 401);
             const user = authUser;
 
@@ -3186,74 +2935,6 @@ var BAN_SLIDES=['data:image/webp;base64,UklGRiZcAABXRUJQVlA4IBpcAACwPAGdASrQAtIA
 function $(id){return document.getElementById(id)}
 function ic(n,s){var x=IC[n]||IC.tag;return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'+(s?' style="width:'+s+'px;height:'+s+'px"':'')+'>'+x+'</svg>'}
 function toast(msg,ok){var t=$('toast');t.textContent=msg;t.className='toast'+(ok?' ok':'');t.style.display='block';clearTimeout(t.__h);t.__h=setTimeout(function(){t.style.display='none'},3200)}
-/* ---------- 🔔 WEB PUSH NOTIFIKASI (2026-12-11, v9.99j) ----------
-   Admin kirim info ("Kirim Info Web" di bot) → pengguna yang menekan
-   tombol 🔔 di tab Info menerima notifikasi NATIVE di HP — seperti
-   aplikasi Order Kuota, walau aplikasi sedang ditutup. Status di
-   localStorage ('wk_push'); langganan tersimpan di server (web_push_subs). */
-function wkNotifState(){try{return localStorage.getItem('wk_push')==='on'}catch(e){return false}}
-function wkB64uToU8(s){s=String(s||'').replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-function wkNotifRender(){
-  var wrap=document.getElementById('notifWrap');if(!wrap)return;
-  var perm='unsupported';
-  try{perm=(typeof Notification!=='undefined')?Notification.permission:'unsupported'}catch(eP){}
-  if(wkNotifState()&&perm==='granted'){
-    wrap.innerHTML='<div style="background:#e7f6ef;color:#0e7a52;border-radius:10px;padding:11px 12px;font-weight:700;font-size:13.5px;line-height:1.45">✅ Notifikasi aktif — info &amp; pengumuman admin akan muncul sebagai notifikasi di HP Anda.</div><button class="btn" id="notifOff" style="margin-top:8px;background:#fff;color:#d64545;border:1.5px solid #ecd2d2;border-radius:10px;width:100%;padding:10px 0;font-weight:700">🔕 Matikan Notifikasi</button>';
-    var b2=document.getElementById('notifOff');if(b2)b2.addEventListener('click',wkNotifDisable);
-  }else{
-    var lbl='🔔 Aktifkan Notifikasi';
-    if(perm==='denied')lbl='🔔 Notifikasi Diblokir — Izinkan di Pengaturan Situs';
-    wrap.innerHTML='<button class="btn" id="notifBtn" style="background:linear-gradient(95deg,#12a590,#0d8a7c);color:#fff;border:none;border-radius:10px;width:100%;padding:12px 0;font-weight:700">'+lbl+'</button>';
-    var b1=document.getElementById('notifBtn');if(b1)b1.addEventListener('click',wkNotifEnable);
-  }
-}
-function wkNotifEnable(){
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)||typeof Notification==='undefined'){toast('Browser tidak mendukung notifikasi push',true);return}
-  if(Notification.permission==='denied'){toast('Notifikasi diblokir — izinkan lewat pengaturan situs (ikon 🔒)',true);return}
-  toast('Mengaktifkan notifikasi…');
-  navigator.serviceWorker.register('/sw.js').then(function(){
-    return Notification.requestPermission();
-  }).then(function(p){
-    if(p!=='granted'){wkNotifRender();return null}
-    return fetch(API+'push/vapid').then(function(r){return r.json()});
-  }).then(function(j){
-    if(!j)return null;
-    if(!j.ok||!j.vapid)throw new Error('Kunci push belum siap');
-    return navigator.serviceWorker.ready.then(function(reg){
-      return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:wkB64uToU8(j.vapid)});
-    });
-  }).then(function(sub){
-    if(!sub)return null;
-    var s=sub.toJSON();
-    var hdrs={'Content-Type':'application/json'};
-    if(token)hdrs['Authorization']='Bearer '+token;
-    return fetch(API+'push/subscribe',{method:'POST',headers:hdrs,body:JSON.stringify({endpoint:s.endpoint,keys:s.keys})}).then(function(r){return r.json()});
-  }).then(function(j2){
-    if(j2===null)return;
-    if(j2&&j2.ok){try{localStorage.setItem('wk_push','on')}catch(e){}toast('🔔 Notifikasi diaktifkan — info admin akan langsung terlihat di HP Anda',true)}
-    else{toast('Gagal mengaktifkan notifikasi, coba lagi',true)}
-    wkNotifRender();
-  }).catch(function(){
-    toast('Gagal mengaktifkan notifikasi, coba lagi',true);
-    wkNotifRender();
-  });
-}
-function wkNotifDisable(){
-  toast('Mematikan notifikasi…');
-  navigator.serviceWorker.ready.then(function(reg){
-    return reg.pushManager.getSubscription();
-  }).then(function(sub){
-    var s=sub?sub.toJSON():{};
-    var p=sub?sub.unsubscribe():Promise.resolve();
-    return p.then(function(){
-      return fetch(API+'push/unsubscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:s.endpoint||''})}).catch(function(){});
-    });
-  }).then(function(){
-    try{localStorage.removeItem('wk_push')}catch(e){}
-    toast('🔕 Notifikasi dimatikan',true);
-    wkNotifRender();
-  }).catch(function(){wkNotifRender()});
-}
 function openSheet(h){$('sheet').innerHTML='<div class="grab"></div>'+h;$('modal').classList.add('open')}
 function closeSheet(){$('modal').classList.remove('open');stopPoll()}
 /* 🟩 REFRESH MODE APLIKASI (2026-12-11) — REQ-OWNER: "kenapa ga bisa di
@@ -4159,7 +3840,6 @@ function renderInfo(){
      diganti status hijau "✅ Aplikasi sudah terpasang" (#instStatus, awalnya
      display:none — dikendalikan updInstCard()). Logika di blok JS INSTALL APP. */
   h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png?v=17" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
-  h+='<div class="card" id="notifCard"><h2>🔔 Notifikasi Info</h2><p class="mut" style="font-size:12.8px;line-height:1.5;margin:2px 0 10px">Aktifkan agar info &amp; pengumuman admin langsung muncul sebagai <b>notifikasi di HP Anda</b> — seperti notifikasi aplikasi, walau aplikasi sedang ditutup.</p><div id="notifWrap"><button class="btn" disabled style="opacity:.6;background:#eef3f2;color:#5c736d;border:none;border-radius:10px;width:100%;padding:12px 0;font-weight:700">Memuat…</button></div></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
@@ -4178,7 +3858,6 @@ function renderInfo(){
   $('main').innerHTML=h;
   loadInfoFeed();
   updInstCard();
-  wkNotifRender();
   window.scrollTo(0,0);
 }
 /* ---------- 🟩 REQ-OWNER (2026-12-04 v10): TAB CHANNEL INFO ----------
@@ -4665,9 +4344,6 @@ boot();
         await dbRun(`UPDATE web_lupapass SET status = 'SENT', password_sent = ?, sent_at = ? WHERE id = ?`, [passLp, Date.now(), rowLp.id]);
         return { ok: true, phone: uLp2.phone, name: uLp2.name || '', password: passLp, baru: baruLp };
     };
-
-    // 🔔 WEB PUSH: nama toko utk judul notifikasi (dipakai modules/ppob.js)
-    globalThis.__WEBKUOTA_STORE_NAME = NAMA_STORE || 'TOKOPULSA';
 
     if (globalThis.__CF_WORKERS) {
         console.log('🌐 [' + __WK_TAG + '] Mode Workers: halaman web tersedia di https://<worker-kamu>/ (root, login tanpa Telegram).');
