@@ -1955,25 +1955,37 @@ bot.catch((err, ctx) => {
             console.error('⚠️ [BUYER] bot-buyer.js gagal dimuat (bot utama tetap jalan):', (__buyerErr && __buyerErr.message) || __buyerErr);
             // 🛡️ [v9.86] ANTI-LATCH: retry require otomatis tiap 60 dtk (maks 15x) —
             //   saat penyebab gagal hilang (kuota reset), buyer menyala SENDIRI.
+            // 🛡️ [v9.99 ANTI-LATCH-2] DULU: berhenti PERMANEN setelah 15x gagal —
+            //   akibatnya buyer tetap mati berjam-jam walau kuota DB sudah reset
+            //   00:00 UTC (kasus nyata 2026-12-11: boot 04.29 WIB gagal, retry
+            //   habis 04.44, kuota pulih 07.00 → buyer tidak bangun lagi sampai
+            //   deploy manual). KINI: setelah 15 percobaan cepat (60 dtk), lanjut
+            //   mencoba tiap 10 menit SELAMANYA — buyer selalu bangun sendiri begitu
+            //   DB pulih, tanpa deploy ulang.
             try {
                 let __buyerRetryN = 0;
+                let __buyerLastTryAt = 0;
                 const __retryLoadBuyer = () => {
                     try { if (globalThis.__BUYER_STAGE === 'ready' || globalThis.__BUYER_STAGE === 'module-loaded') return; } catch (eS) {}
-                    if (++__buyerRetryN > 15) { console.error('⚠️ [BUYER] retry require berhenti (15x gagal) — tunggu deploy/kuota pulih.'); return; }
+                    const __nowTry = Date.now();
+                    // 15x cepat (60 dtk), setelah itu throttle 10 menit — TIDAK PERNAH berhenti.
+                    if (++__buyerRetryN > 15 && (__nowTry - __buyerLastTryAt) < 10 * 60 * 1000) return;
+                    __buyerLastTryAt = __nowTry;
+                    const __delayMs = __buyerRetryN > 15 ? 10 * 60 * 1000 : 60000;
                     setTimeout(() => {
                         try {
-                            console.log(`🔁 [v9.86][BUYER] retry require ke-${__buyerRetryN}...`);
+                            console.log(`🔁 [v9.99][BUYER] retry require ke-${__buyerRetryN}...`);
                             const __m = require('./bot-buyer.js');
                             if (__m && typeof __m.startBuyerBot === 'function') {
                                 Promise.resolve().then(() => __m.startBuyerBot()).catch((eR2) => { console.error('⚠️ [BUYER] Error runtime (retry):', (eR2 && eR2.message) || eR2); });
                             }
                             try { globalThis.__BUYER_STAGE = 'module-loaded'; globalThis.__BUYER_BOOT_ERROR = null; } catch (eS2) {}
-                            console.log('✅ [v9.86][BUYER] retry require sukses — buyer menyala kembali.');
+                            console.log('✅ [v9.99][BUYER] retry require sukses — buyer menyala kembali.');
                         } catch (eRet) {
                             try { globalThis.__BUYER_STAGE = 'load-failed'; globalThis.__BUYER_BOOT_ERROR = String((eRet && eRet.message) || eRet).slice(0, 300); } catch (eS3) {}
                             __retryLoadBuyer();
                         }
-                    }, 60000);
+                    }, __delayMs);
                 };
                 global.__BUYER_KICK = () => { try { if (globalThis.__BUYER_STAGE === 'load-failed') __retryLoadBuyer(); } catch (eK) {} };
                 setTimeout(() => { try { __retryLoadBuyer(); } catch (eT) {} }, 60000);
@@ -1995,25 +2007,32 @@ bot.catch((err, ctx) => {
             try { globalThis.__PPOB_STAGE = 'load-failed'; globalThis.__PPOB_BOOT_ERROR = String((__ppobErr && __ppobErr.message) || __ppobErr).slice(0, 300); } catch (eR) {}
             console.error('⚠️ [PPOB] bot-ppob.js gagal dimuat (bot utama tetap jalan):', (__ppobErr && __ppobErr.message) || __ppobErr);
             // 🛡️ [v9.86] ANTI-LATCH idem buyer: retry require tiap 60 dtk (maks 15x).
+            // 🛡️ [v9.99 ANTI-LATCH-2] idem buyer: setelah 15x cepat lanjut tiap 10
+            //   menit SELAMANYA (tidak menyerah permanen) — ppob bangun sendiri saat
+            //   kuota DB reset, tanpa deploy ulang.
             try {
                 let __ppobRetryN = 0;
+                let __ppobLastTryAt = 0;
                 const __retryLoadPpob = () => {
                     try { if (globalThis.__PPOB_STAGE === 'ready' || globalThis.__PPOB_STAGE === 'module-loaded' || globalThis.__PPOB_STAGE === 'init-failed') return; } catch (eS) {}
-                    if (++__ppobRetryN > 15) { console.error('⚠️ [PPOB] retry require berhenti (15x gagal).'); return; }
+                    const __nowTry = Date.now();
+                    if (++__ppobRetryN > 15 && (__nowTry - __ppobLastTryAt) < 10 * 60 * 1000) return;
+                    __ppobLastTryAt = __nowTry;
+                    const __delayMs = __ppobRetryN > 15 ? 10 * 60 * 1000 : 60000;
                     setTimeout(() => {
                         try {
-                            console.log(`🔁 [v9.86][PPOB] retry require ke-${__ppobRetryN}...`);
+                            console.log(`🔁 [v9.99][PPOB] retry require ke-${__ppobRetryN}...`);
                             const __m = require('./bot-ppob.js');
                             if (__m && typeof __m.startPpobBot === 'function') {
                                 Promise.resolve().then(() => __m.startPpobBot()).catch((eR2) => { console.error('⚠️ [PPOB] Error runtime (retry):', (eR2 && eR2.message) || eR2); });
                             }
                             try { globalThis.__PPOB_STAGE = 'module-loaded'; globalThis.__PPOB_BOOT_ERROR = null; } catch (eS2) {}
-                            console.log('✅ [v9.86][PPOB] retry require sukses — ppob menyala kembali.');
+                            console.log('✅ [v9.99][PPOB] retry require sukses — ppob menyala kembali.');
                         } catch (eRet) {
                             try { globalThis.__PPOB_STAGE = 'load-failed'; globalThis.__PPOB_BOOT_ERROR = String((eRet && eRet.message) || eRet).slice(0, 300); } catch (eS3) {}
                             __retryLoadPpob();
                         }
-                    }, 60000);
+                    }, __delayMs);
                 };
                 global.__PPOB_KICK = () => { try { if (globalThis.__PPOB_STAGE === 'load-failed') __retryLoadPpob(); } catch (eK) {} };
                 setTimeout(() => { try { __retryLoadPpob(); } catch (eT) {} }, 60000);

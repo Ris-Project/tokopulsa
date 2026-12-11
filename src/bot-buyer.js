@@ -958,6 +958,11 @@ globalThis.__BUYER_ENSURE_SCHEMA = function () {
     let ok = true;
     try { __ensureBuyerSchemaCore(); } catch (e) { ok = false; try { __DBG.noteError(e); } catch (eN) {} }
     try { __ensureBuyerSchemaTopups(); } catch (e) { ok = false; try { __DBG.noteError(e); } catch (eN) {} }
+    // 🛡️ [v9.99 ANTI-LATCH-3] loader setting yang pernah tertunda saat boot
+    //    (DB mati) diulang di sini — config backup & broadcast terbaca dari DB
+    //    begitu kuota pulih, tanpa deploy ulang.
+    try { loadBackupSettings(); } catch (e) { ok = false; try { __DBG.noteError(e); } catch (eN) {} }
+    try { loadAutoBcSettings(); } catch (e) { ok = false; try { __DBG.noteError(e); } catch (eN) {} }
     if (ok) {
         if (globalThis.__BUYER_DB_DEGRADED) console.log('✅ [v9.86][BUYER] DB PULIH — skema OK, mode penuh aktif kembali (auto-recovery).');
         globalThis.__BUYER_DB_DEGRADED = false;
@@ -2067,7 +2072,19 @@ function loadBackupSettings() {
         if (!isNaN(val) && val >= 1) AUTO_BACKUP_MINUTES = val;
     }
 }
-loadBackupSettings();
+// 🛡️ [v9.99 ANTI-LATCH-3] loadBackupSettings membaca DB langsung di top-level
+//    TANPA pelindung. Saat kuota DO free tier habis tepat saat boot, db = proxy
+//    yang melempar error → require bot-buyer GAGAL TOTAL (buyer:false di
+//    /health sampai deploy ulang — latch lama kambuh walau v9.86 sudah
+//    membungkus skema & seed). Kini dibungkus: modul tetap dimuat (mode
+//    terbatas, nilai default RAM) dan loader diulang oleh __BUYER_ENSURE_SCHEMA
+//    saat DB pulih.
+try { loadBackupSettings(); }
+catch (eLoadBackup) {
+    try { __DBG.noteError(eLoadBackup); } catch (eN) {}
+    globalThis.__BUYER_DB_DEGRADED = true;
+    console.error('🛡️ [v9.99][BUYER] loadBackupSettings tertunda (DB belum siap) — diulang saat DB pulih:', (eLoadBackup && eLoadBackup.message) || eLoadBackup);
+}
 
 function saveBackupSetting(key, value) {
     db.prepare(`INSERT OR REPLACE INTO bot_settings (key, value, updated_at) VALUES (?, ?, datetime('now'))`).run(key, String(value));
@@ -2097,7 +2114,14 @@ function loadAutoBcSettings() {
     const lastRow = db.prepare(`SELECT value FROM bot_settings WHERE key = 'auto_bc_last_run'`).get();
     if (lastRow && lastRow.value) AUTO_BROADCAST_LAST_RUN = lastRow.value;
 }
-loadAutoBcSettings();
+// 🛡️ [v9.99 ANTI-LATCH-3] idem loadBackupSettings — jangan biarkan require
+//    gagal hanya karena setting broadcast belum bisa dibaca dari DB.
+try { loadAutoBcSettings(); }
+catch (eLoadAutoBc) {
+    try { __DBG.noteError(eLoadAutoBc); } catch (eN) {}
+    globalThis.__BUYER_DB_DEGRADED = true;
+    console.error('🛡️ [v9.99][BUYER] loadAutoBcSettings tertunda (DB belum siap) — diulang saat DB pulih:', (eLoadAutoBc && eLoadAutoBc.message) || eLoadAutoBc);
+}
 
 function saveAutoBcSetting(key, value) {
     db.prepare(`INSERT OR REPLACE INTO bot_settings (key, value, updated_at) VALUES (?, ?, datetime('now'))`).run(key, String(value));
