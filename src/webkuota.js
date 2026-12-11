@@ -2949,8 +2949,8 @@ function appRefresh(silent){
    Perubahan display-mode dipantau live lewat matchMedia('change') sehingga
    begitu selesai install, tombol langsung berganti jadi status TANPA reload. */
 var __instPrompt=null;
-window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard()});
-window.addEventListener('appinstalled',function(){__instPrompt=null;updInstCard()});
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard();updInstAuth()});
+window.addEventListener('appinstalled',function(){__instPrompt=null;updInstCard();updInstAuth()});
 function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
 function updInstCard(){
   var card=$('instCard'),btn=$('instBtn'),st=$('instStatus');if(!card||!btn)return;
@@ -2966,9 +2966,15 @@ function updInstCard(){
   btn.style.display='';
   card.style.display='';
 }
+/* rev.6: kartu install di GERBANG (sebelum login) — tampil hanya di browser;
+   di dalam aplikasi (standalone) gerbang tetap utuh tanpa kartu ini. */
+function updInstAuth(){
+  var c=$('instAuthCard');if(!c)return;
+  c.style.display=isStandalone()?'none':'';
+}
 /* rev.5: pantau perubahan display-mode (install selesai di sesi yg sama —
    tombol langsung berganti jadi status tanpa reload). */
-try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
+try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard();updInstAuth()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
 function installApp(){
   if(!__instPrompt){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama');return}
   try{__instPrompt.prompt()}catch(eIP){__instPrompt=null;return}
@@ -3071,7 +3077,17 @@ function renderAuth(){
   /* 🟩 REQ-OWNER (2026-12-03): GERBANG disederhanakan — teks hero cukup nama toko
      "TOKOPULSA X ORDERKUOTA" (tagline 2 baris dihapus), BANNER GAMBAR ASLI dipasang
      tepat di bawah nama, teks bantuan login dipecah jadi 2 baris. */
+  /* 🟩 rev.6 (REQ-OWNER 2026-12-11): GERBANG (sebelum login) LANGSUNG menawarkan
+     INSTALL APLIKASI — "di web nya tanpa login langsung otomatis disuruh
+     download install aplikasi tokopulsa". Kartu hijau dipasang PALING ATAS
+     (di bawah banner, sebelum kartu Masuk/Daftar) sehingga begitu web dibuka
+     di browser, ajakan install langsung terlihat TANPA perlu login dulu.
+     Di dalam APLIKASI (standalone/terpasang) gerbang tetap UTUH — kartu ini
+     disembunyikan (updInstAuth()). Catatan teknis: dialog install bawaan
+     browser hanya bisa dibuka lewat 1x tap tombol (aturan keamanan browser —
+     dialog tidak boleh muncul sendiri tanpa disentuh). */
   $('main').innerHTML='<div class="authhero"><div class="alogo">'+esc(init)+'</div><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>'+
+    '<div class="card" id="instAuthCard" style="display:none"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button></div>'+
     '<div class="card authcard"><div class="tabs"><button id="tLogin" class="on" onclick="authTab(0)">Masuk</button><button id="tReg" onclick="authTab(1)">Daftar</button></div><div id="authForm"></div></div>'+
     '<p class="mut center" style="margin:12px 0 4px;line-height:1.75">Login pakai nomor HP & password.<br>Belum punya akun? Tap <b>Daftar</b>.</p>'+
     /* 🟩 REQ-OWNER (2026-12-10): tombol SALURAN WHATSAPP di GERBANG — tampil untuk
@@ -3081,6 +3097,7 @@ function renderAuth(){
     '<a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9E5xuElagoMgEjRo02" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a>'+
     (cfg&&!cfg.enabled?'<div class="warnbox">Toko web sedang dinonaktifkan admin. Silakan hubungi admin untuk informasi.</div>':'');
   authTab(0);
+  updInstAuth(); /* 🟩 rev.6: tampilkan ajakan install di gerbang (hanya browser) */
 }
 function authTab(n){
   stopLpPoll(); /* 🟩 v9.70: keluar alur lupa sandi saat pindah tab Masuk/Daftar */
