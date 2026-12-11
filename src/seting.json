@@ -15,7 +15,7 @@
   "OKEC_PIN": "8080",
   "OKEC_PASSWORD": "Erisriswandi123",
   "OKEC_H2H_URL": "https://h2h.okeconnect.com/trx",
-  "OKEC_PROXY_URL": "http://163.52.135.145:3025",
+  "OKEC_PROXY_URL": "http://163.52.135.145:3054",
   "OKEC_PROXY_KEY": "okec-c9a76ee895e458cda5c297038a07e26b",
   "OKEC_PROXY_HOSTS": "okeconnect.com",
   "CURRENCY": "IDR",
