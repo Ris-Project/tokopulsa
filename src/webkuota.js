@@ -1913,8 +1913,11 @@ module.exports = function initWebKuota(CTX) {
     };
     /* 🟩 rev.11: cache shell dinaikkan ke v3 agar semua browser & PWA yang sudah
        terpasang menyegarkan manifest (dgn related_applications) & shell terbaru
-       — penting utk deteksi install/uninstal via getInstalledRelatedApps. */
-    var __SW_SRC = "const CW='toko-shell-v3';\n" +
+       — penting utk deteksi install/uninstal via getInstalledRelatedApps.
+       🟩 rev.12 (REQ-OWNER 2026-12-11: "apakah bisa di ganti dengan logo ini"):
+       cache shell dinaikkan ke v4 — shell baru dgn LOGO APLIKASI ASLI (img
+       ikon) di header & gerbang menggantikan inisial huruf toko. */
+    var __SW_SRC = "const CW='toko-shell-v4';\n" +
         "const SHELL=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/apple-touch-icon.png'];\n" +
         "self.addEventListener('install',function(e){e.waitUntil(caches.open(CW).then(function(c){return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});\n" +
         "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CW}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});\n" +
@@ -2401,7 +2404,8 @@ module.exports = function initWebKuota(CTX) {
         //   'webkuota_tema', diganti via /temaweb) — CSS tema disuntikkan di akhir.
         const __storeRaw = String(storeOverride || NAMA_STORE || 'WebKuota');
         const storeName = escapeHtml(__storeRaw);
-        const storeInitial = escapeHtml((__storeRaw.trim().charAt(0) || 'W').toUpperCase());
+        /* 🟩 rev.12: inisial huruf toko DIGANTI logo aplikasi ASLI —
+           header kini merender <img class="hlogo" src="/icon-192.png">. */
         // 🟩 REQ-OWNER (2026-12-03 v2): footer VERSI otomatis — teks awal footer HTML
         //   sudah diisi versi bot asli (mis. v9.27) langsung dari server.
         const __shortNm = (__storeRaw.split(/\s+[Xx\u00d7]\s+/)[0].trim() || 'TOKOPULSA');
@@ -2450,7 +2454,8 @@ input,select,textarea{user-select:text;-webkit-user-select:text}
 .chips::-webkit-scrollbar{display:none}
 #app{width:100%;max-width:480px;min-height:100vh;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column;box-shadow:0 0 34px rgba(0,0,0,.10)}
 header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#12a590,#0d8a7c);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px}
-.hlogo{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;flex:none}
+/* 🟩 rev.12: logo header = IMG ikon aplikasi asli (rounded, spt di homescreen) */
+.hlogo{width:38px;height:38px;border-radius:12px;box-shadow:0 2px 7px rgba(4,44,38,.30);flex:none}
 .hmid{flex:1;min-width:0}
 .hgreet{font-size:16.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hstore{font-size:10.5px;opacity:.88;font-weight:700;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2676,7 +2681,8 @@ label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;displa
 .prof{padding-top:20px}
 .saldo-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f0f7f4;border-radius:14px;padding:12px 14px}
 .authhero{background:linear-gradient(180deg,#12a590,#0d8a7c 62%,rgba(13,138,124,0) 100%);margin:0 -14px;padding:26px 20px 30px;text-align:center}
-.alogo{width:64px;height:64px;border-radius:20px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;font-size:30px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
+/* 🟩 rev.12: logo gerbang = IMG ikon aplikasi asli (rounded, spt di homescreen) */
+.alogo{width:64px;height:64px;border-radius:20px;box-shadow:0 4px 12px rgba(4,44,38,.28)}
 .aname{color:#fff;font-size:19px;font-weight:900;margin-top:10px;letter-spacing:.3px}
 .atag{color:rgba(255,255,255,.94);font-size:12.5px;line-height:1.55;margin-top:6px}
 .authcard{margin-top:6px}
@@ -2776,7 +2782,7 @@ footer{padding:18px 0 92px;text-align:center;color:var(--mut);font-size:11px}
 <body>
 <div id="app">
   <header>
-    <div class="hlogo">` + storeInitial + `</div>
+    <img class="hlogo" src="/icon-192.png" alt="Logo toko">
     <div class="hmid"><div class="hgreet" id="greetName">Hai, Selamat Datang</div><div class="hstore" id="storeName">` + storeName + `</div></div>
     <div class="hacts">
       <button class="hbtn" onclick="appRefresh()" aria-label="Segarkan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 8.5A8.5 8.5 0 1 0 21 12.5"/><path d="M21 3.5v5.2h-5.2"/></svg></button>
@@ -3133,7 +3139,7 @@ function updGreet(){
   var el=$('greetName');if(el)el.textContent='Hai, '+g+(user?' — '+salamWib():'');
   var s=$('storeName');if(s&&cfg&&cfg.store)s.textContent=cfg.store;
   var f=$('footToko');if(f)f.textContent=footText();
-  var lg=$('hlogo');if(lg&&cfg&&cfg.store)lg.textContent=(cfg.store.charAt(0)||'W').toUpperCase();
+  /* 🟩 rev.12: hlogo kini <img> ikon aplikasi — tidak diisi inisial lagi. */
 }
 /* 🟩 REQ-OWNER (2026-12-04): jam & tanggal LIVE di banner Akun —
    hari, tanggal, bulan, tahun + jam:menit:detik WIB, update tiap detik. */
@@ -3169,7 +3175,7 @@ function renderAuth(){
   var hd=document.querySelector('header');if(hd)hd.style.display='flex';
   var ft0=$('footToko');if(ft0)ft0.style.display='';
   var sname=cfg&&cfg.store?cfg.store:'Toko Digital';
-  var init=(sname.charAt(0)||'W').toUpperCase();
+  /* 🟩 rev.12: inisial huruf gerbang diganti logo aplikasi asli (img /icon-192.png). */
   /* 🟩 REQ-OWNER (2026-12-03): GERBANG disederhanakan — teks hero cukup nama toko
      "TOKOPULSA X ORDERKUOTA" (tagline 2 baris dihapus), BANNER GAMBAR ASLI dipasang
      tepat di bawah nama, teks bantuan login dipecah jadi 2 baris. */
@@ -3201,7 +3207,7 @@ function renderAuth(){
      ✅ terpasang) saat membuka web di browser. Status kartu mengikuti
      perangkat secara live (rev.10 + probe dua arah rev.11). */
   var __inApp=isStandalone(); /* 🟩 rev.9: hanya DI APLIKASI (standalone) yang dapat gerbang utuh — web SELALU pintu install, walau aplikasi sudah terpasang */
-  var h='<div class="authhero"><div class="alogo">'+esc(init)+'</div><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
+  var h='<div class="authhero"><img class="alogo" src="/icon-192.png" alt="Logo toko"><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
   if(__inApp){
     /* 🟩 rev.7: DI APLIKASI — gerbang UTUH (Masuk/Daftar lengkap); kartu
        install tidak dirender karena aplikasi memang sudah terpasang. */
