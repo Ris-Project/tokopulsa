@@ -101,7 +101,7 @@ module.exports = function initWebKuota(CTX) {
     //   via GET /api/tginfo (blok TG_CHANNEL di bawah, sebelum ROUTER UTAMA).
 
     // 🟩 REQ-OWNER (2026-12-11): fitur DOWNLOAD APK DIHAPUS dari web & bot —
-    //   diganti tombol "Install App" (PWA add-to-homescreen) di tab Info.
+    //   diganti tombol "Install aplikasi tokopulsa" (PWA add-to-homescreen) di tab Info.
     //   (modules/apkfile.js tetap ada di repo sbg kode mati agar registry
     //   modul bot-ppob.js tidak rusak — tidak lagi dirujuk UI mana pun.)
 
@@ -1993,7 +1993,7 @@ module.exports = function initWebKuota(CTX) {
 
             // ---------- DOWNLOAD APK DIHAPUS (🟩 REQ-OWNER 2026-12-11) ----------
             // Route /apk, /download-apk & /webkuota/apk dihapus — download APK
-            // diganti tombol "Install App" (PWA) di tab Info halaman web.
+            // diganti tombol "Install aplikasi tokopulsa" (PWA) di tab Info halaman web.
 
             // API JSON: di root ("/api/...") dan di bawah alias lama ("/webkuota/api/...").
             const wkBase = (pathname === '/' || pathname.startsWith('/api/')) ? '' : '/webkuota';
@@ -2921,39 +2921,47 @@ function appRefresh(silent){
   var p=$('ptr');if(p)p.classList.add('on');
   var done=function(){__rfBusy=false;hidePtr();if(!silent)toast('Berhasil diperbarui',true)};
   api('config','GET',null,function(j){
-    cfg=j.ok?j:null;
+    /* 🟩 SESI TAHAN OFFLINE (v9.99b): config gagal krn internet mati →
+       cfg LAMA dipertahankan (jangan dikosongkan). */
+    if(j&&j.ok)cfg=j;else if(!(j&&j.__net))cfg=null;
     if(cfg)updGreet();
     if(token){
       api('me','GET',null,function(m){
-        if(m.ok){user=m.user;setSaldo(user.saldo);catalog=[];goTab(curTab);done()}
+        if(m&&m.ok){user=m.user;setSaldo(user.saldo);catalog=[];goTab(curTab);done()}
+        else if(m&&m.__net){ /* 🟩 v9.99b: internet mati — SESI TIDAK dihapus */
+          done();if(!silent)toast('Internet tidak stabil — sesi tetap aman');
+        }
         else{token='';localStorage.removeItem('wk_token');renderAuth();done()}
       });
     }else{renderAuth();done()}
   });
 }
-/* 🟩 INSTALL APP (2026-12-11) — REQ-OWNER: tombol "Install App" di tab Info
+/* 🟩 INSTALL APP (2026-12-11) — REQ-OWNER: tombol install di tab Info
    menggantikan Download APK yang dihapus. Kartu TANPA deskripsi/panduan
    (REQ-OWNER: "jangan ditampilkan kata-kata ini") — hanya tombol hijau.
    Chrome/Android: dialog install bawaan browser saat tombol ditekan.
-   rev.3 (REQ-OWNER): bila aplikasi SUDAH TERPASANG (mode standalone) tombol
-   berganti otomatis jadi status "✅ Aplikasi sudah terpasang" (teks hijau di
-   dalam kartu yang sama — kartu tidak disembunyikan lagi). */
+   rev.4 (REQ-OWNER 2026-12-11): tombol di-RENAME jadi "📲 Install aplikasi
+   tokopulsa", dan bila aplikasi SUDAH TERPASANG (mode standalone) kartu
+   install LANGSUNG MENGHILANG SELURUHNYA (tombol + kartu — tanpa teks
+   "Aplikasi sudah terpasang"). Perubahan display-mode dipantau live lewat
+   matchMedia('change') sehingga tombol hilang TANPA reload halaman. */
 var __instPrompt=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard()});
 window.addEventListener('appinstalled',function(){__instPrompt=null;updInstCard()});
 function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
 function updInstCard(){
-  var card=$('instCard'),btn=$('instBtn'),st=$('instStatus');if(!card||!btn)return;
+  var card=$('instCard'),btn=$('instBtn');if(!card||!btn)return;
   if(isStandalone()){
-    btn.style.display='none';
-    if(st)st.style.display='';
-    card.style.display='';
+    /* rev.4: sudah terpasang → kartu & tombol HILANG total */
+    card.style.display='none';
     return;
   }
-  if(st)st.style.display='none';
   btn.style.display='';
   card.style.display='';
 }
+/* rev.4: pantau perubahan display-mode (install selesai di sesi yg sama —
+   tombol hilang otomatis tanpa reload). */
+try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
 function installApp(){
   if(!__instPrompt){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama');return}
   try{__instPrompt.prompt()}catch(eIP){__instPrompt=null;return}
@@ -2969,7 +2977,10 @@ function api(path,method,body,cb){
   fetch(API+path,opts).then(function(r){return r.json().then(function(j){return{j:j,status:r.status}})}).then(function(x){
     if(x.status===401&&token){localStorage.removeItem('wk_token');token='';user=null;renderAuth();toast('Sesi berakhir, silakan masuk kembali');return}
     cb(x.j);
-  }).catch(function(e){cb({ok:false,error:'Koneksi bermasalah, cek internet Anda'})});
+  /* 🟩 SESI TAHAN OFFLINE (v9.99b): kegagalan jaringan diberi PENANDA __net
+     agar pemanggil bisa membedakan "internet mati" (sesi DIPERTAHANKAN) dari
+     penolakan sungguhan server 401 (sesi dihapus). */
+  }).catch(function(e){cb({ok:false,__net:true,error:'Koneksi bermasalah, cek internet Anda'})});
 }
 function rp(n){return 'Rp '+(parseInt(n,10)||0).toLocaleString('id-ID')}
 function esc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
@@ -3621,11 +3632,11 @@ function renderInfo(){
      (info baru otomatis menggantikan info lama). Kartu "Produk Gangguan"
      DIHAPUS — semua produk normal & bisa dibeli. */
   h+='<div id="infoFeed" class="card"><div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="spin"></span><span class="mut">Memuat informasi...</span></div></div>';
-  /* 🟩 REQ-OWNER (2026-12-11 rev.3): kartu INSTALL APP tanpa deskripsi/panduan
-     — hanya tombol "📲 Install App". Bila sudah terpasang (standalone) tombol
-     berganti jadi status "✅ Aplikasi sudah terpasang" (#instStatus, awalnya
-     display:none — dikendalikan updInstCard()). Logika di blok JS INSTALL APP. */
-  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install App</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
+  /* 🟩 REQ-OWNER (2026-12-11 rev.4): kartu INSTALL APP tanpa deskripsi/panduan
+     — hanya tombol "📲 Install aplikasi tokopulsa" (rename dari "Install App").
+     Bila aplikasi SUDAH TERPASANG (standalone) kartu ini LANGSUNG MENGHILANG
+     seluruhnya — dikendalikan updInstCard() (rev.4). Logika di blok JS INSTALL APP. */
+  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
@@ -3919,18 +3930,44 @@ try{if('serviceWorker' in navigator){window.addEventListener('load',function(){n
       buka kategori, render beranda) — fade+slide 180ms, tidak mengganggu. */
 try{var __mainEl=document.getElementById('main');if(__mainEl&&__mainEl.animate){new MutationObserver(function(){try{__mainEl.animate([{opacity:.35,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'})}catch(eAnim){}}).observe(__mainEl,{childList:true})}}catch(eMO){}
 /* ---------- BOOT ---------- */
-(function boot(){
+/* 🟩 SESI TAHAN OFFLINE (v9.99b) — REQ-OWNER: "di aplikasi & di web ketika
+   internet mati tiba2 keluar sendiri sesi nya perbaiki". Penyebab lama: boot
+   & appRefresh menganggap respons 'Koneksi bermasalah' (fetch gagal krn
+   internet mati) = token tidak valid → sesi DIHAPUS. Kini hanya 401 SUNGGAHAN
+   dari server yang menghapus sesi; internet mati → sesi DIPERTAHANKAN,
+   layar "Menyambungkan…" ditampilkan, boot diulang otomatis tiap 4 detik
+   + LANGSUNG saat koneksi 'online' kembali (auto-reconnect). */
+function boot(){
   api('config','GET',null,function(j){
-    cfg=j.ok?j:null;
+    cfg=(j&&j.ok)?j:null;
     if(cfg)updGreet();
     if(token){
       api('me','GET',null,function(m){
-        if(m.ok){user=m.user;afterLogin()}
+        if(m&&m.ok){__bootMsg=false;user=m.user;afterLogin()}
+        else if(m&&m.__net){ /* 🟩 v9.99b: internet mati — sesi DIPERTAHANKAN */
+          try{var __mm=$('main');if(__mm)__mm.innerHTML='<div class="card" style="text-align:center;padding:30px 16px"><span class="spin"></span><p class="mut" style="margin-top:10px">Menyambungkan ke server…<br>cek internet Anda — sesi tetap aman.</p></div>'}catch(eBoot){}
+          __bootRetry();
+        }
         else{token='';localStorage.removeItem('wk_token');renderAuth()}
       });
     } else renderAuth();
   });
-})();
+}
+var __bootT=null,__bootMsg=false;
+function __bootRetry(){
+  if(!token||user)return;
+  if(!__bootMsg){__bootMsg=true;toast('Internet belum tersambung — sesi tetap aman')}
+  if(__bootT)return;
+  __bootT=setTimeout(function(){__bootT=null;if(token&&!user)boot()},4000);
+}
+/* 🟩 v9.99b: auto-reconnect — koneksi kembali → langsung lanjutkan boot (masih
+   di layar sambung) atau segarkan data senyap (sudah login). */
+window.addEventListener('online',function(){
+  if(!token)return;
+  if(user)appRefresh(true);
+  else if(__bootT){clearTimeout(__bootT);__bootT=null;boot()}
+});
+boot();
 
 /* 🟩 REFRESH MODE APLIKASI (2026-12-11): gestur TARIK-TURUN (pull-to-refresh
    versi aplikasi) — aktif hanya saat halaman berada di posisi paling atas &

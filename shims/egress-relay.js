@@ -288,6 +288,11 @@ async function __socketHttp(method, urlStr, headersObj, bodyStr, timeoutMs) {
 //     error code 1003), lalu fetch sebagai cadangan.
 //   • host hostname   -> fetch biasa (paling murah).
 // Return bentuk ternormalisasi: { status, headers:{get}, text() }
+// 🟩 RELAY-V4c: catat error transport socket TERAKHIR — dipakai pesan diagnosa
+//    agar owner melihat ALASAN SEBENARNYA (mis. "koneksi TCP gagal: ... refused")
+//    LANGSUNG di Telegram, tanpa harus membaca log panel.
+let __lastSockErr = null;
+
 async function __exchange(method, urlStr, headersObj, bodyStr, timeoutMs) {
     let u = null;
     try { u = new URL(urlStr); } catch (e) { throw new Error('URL relay tidak valid: ' + urlStr); }
@@ -311,6 +316,7 @@ async function __exchange(method, urlStr, headersObj, bodyStr, timeoutMs) {
             };
         } catch (e) {
             lastErr = e;
+            if (t === 'socket') { try { __lastSockErr = String((e && e.message) || e).slice(0, 160); } catch (eRec) {} }
             try { console.warn('[egress-relay] transport ' + t + ' gagal utk ' + urlStr + ': ' + ((e && e.message) || e)); } catch (e2) {}
         }
     }
@@ -341,7 +347,11 @@ async function __describeBadStatus(res, base, key) {
     } else if (/<html[\s>]|<!doctype/i.test(body) || /text\/html/i.test(ct)) {
         detail = 'yang menjawab BUKAN aplikasi relay (halaman HTML panel/proxy hosting) → server relay MATI/stop/exited — Start lagi di panel, lalu cek http://host:port/ping';
     } else if (body && /error code: 1\d{3}/i.test(body)) {
-        detail = 'respons: ' + String(body).replace(/\s+/g, ' ').trim().slice(0, 140) + ' → DITOLAK EDGE CLOUDFLARE (fetch() ke IP-literal diblokir Workers; transport socket gagal — lihat log [egress-relay])';
+        // 🟩 RELAY-V4c: edge Cloudflare menolak fetch() ke IP-literal — itu NORMAL
+        //    (bukan masalah). Masalah sebenarnya: transport socket TCP gagal dulu
+        //    SEBELUM fetch dipakai — tampilkan alasannya agar owner langsung tahu
+        //    (mis. "koneksi TCP gagal: ... refused" = relay mati di VPS).
+        detail = 'respons: ' + String(body).replace(/\s+/g, ' ').trim().slice(0, 140) + ' → ditolak edge Cloudflare utk fetch() ke IP-literal (NORMAL, bukan ini masalahnya). MASALAH SEBENARNYA: jalur socket TCP ke relay juga gagal: ' + (__lastSockErr || 'tidak tercatat') + ' → kalau isinya "koneksi TCP gagal: ... refused/timeout" = aplikasi relay di VPS MATI/berhenti — Start lagi server relay di panel hosting, lalu cek ulang';
     } else if (body) {
         detail = 'respons: ' + String(body).replace(/\s+/g, ' ').trim().slice(0, 140);
     } else {
@@ -355,11 +365,18 @@ async function __describeBadStatus(res, base, key) {
 async function __pingProbe(base) {
     try {
         const res = await __exchange('GET', base + '/ping', { 'user-agent': 'bot-gmail-buyer-relay/1.0' }, undefined, 8000);
+        const rawTxt = await res.text().catch(() => '');
         let j = null;
-        try { j = JSON.parse(await res.text()); } catch (e) {}
+        try { j = JSON.parse(rawTxt); } catch (e) {}
         if (res.status >= 200 && res.status < 300 && j && j.ok === true) {
             const upMin = Math.floor(Number(j.uptime || 0) / 60);
             return base + ' → /ping OK (uptime ' + upMin + ' mnt): aplikasi relay HIDUP, jadi kemungkinan OKEC_PROXY_KEY ≠ RELAY_KEY di VPS';
+        }
+        // 🟩 RELAY-V4c: 403 "error code: 1xxx" dari fetch fallback = edge menolak
+        //    IP-literal (normal). Pesan diagnosa harus mengarah ke MASALAH NYATA:
+        //    socket TCP gagal → relay mati/offline.
+        if (/error code: 1\d{3}/i.test(rawTxt)) {
+            return base + ' → /ping: fetch ditolak edge Cloudflare (normal utk IP-literal); jalur socket TCP gagal: ' + (__lastSockErr || '-') + ' → artinya aplikasi relay MATI/offline — Start lagi server relay di panel hosting, lalu cek ulang';
         }
         return base + ' → /ping HTTP ' + res.status + ' (respons bukan aplikasi relay)';
     } catch (e) {
