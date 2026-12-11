@@ -1911,9 +1911,10 @@ module.exports = function initWebKuota(CTX) {
         '/icon-192.png': 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADzUlEQVR42u3bvWpUQRyG8UlI5/oRcEFvwWyIEhBEvAHvwM7KQvAC7LwGba3Eyt5LsFfcgKWFmOyHJmi0PRbCokmImzO7zsyZ34NFjCwcZ959n//sObty5/XLgELYOZjmdklrTdPYmFLIcLNW7UpBbFy6LEDoFGshUFhhGtNA6A4ChEiFMRiFaaCKDmLrfQEChSGlxRzj0ZUEURgoTAFRGCgMFAYFpIFgBkIxFURh8hMXIPmRHwoToZQBQknsfJ1kdT1OYRAgJD2FmYHKmn88kQgKA2YKswgFHcHGGggUBjiF8ZcGggDBKQzV+iu4G18OmW4ThSG2gZC9v76Mcw4QhfFXRIDER/04hWkfQzQKrB8zkP6hMPVDYSg0PcHnQORFYZ2sn1Epl0phECD1k1RhHCY9Gkh6BAglQmHqRwNJjwBJT7EK80li2vRMR0VfvwaSHgGSnoQKK/cQ9mDr5v2N7Q7swcWnT8xAiKHgLaAwRDZQ433rP1KpwiSIwkBhqLlJNRBiZyCoIKcw+aEwOMajQoVBfigMqVi59eJZ5UvwaPv2vWs3Wrzw7qvnbz59rH4G8lB9Wz5MR1aPwiBAoLCkh6C2K9AEq7c6nOx5G7XPT/V/VkMIw8meGCFWYcPx7u8fBv0r1mVe91WvsBM+iZ61kSShTYCqStJwsjf9+UMOYhQ2xyqPu5akxcx8jTvRZ7wbP5zszn4e9K+WFprd5ZzDKCx6P7IN0xJCg7MrbA7HHd2nJJFqGZfWK6CAlvdA2XDy+cTfLyRYi+4VCUqhME5B8L0wM3Qk7sYjyxlIBVFYTTGQHwoDhakgCpM9CgMECP9LYU31z9S1n4CaxuppIAgQkp7CfC+saf9CCvMeggCBwgp1H4WJAQQIKRXGRBEv9FC9NYiLnhkIoDAFRGGGIAoDhSkgBaSBYAYyRVOY/FQRIPmRHwozRVOY/DiFoU6FIWsOz7/986+979dzUxiHxShsuat3eOHd8Tz1vm1RGNqk5/TfCxDmTUk+GaKwYr8XlsfGaSAIECisVPdRmBjkSe9gs/W/ChBOS0k+6QkhrJx7/NBWZX2eX3//V3r2N7O6PHfjs++h/cGR2ccpDJ06hVkEUBhSBUh8QGEwRMMMBAoDKAwUBgoDhQEChGUrjMOggSBAoDBoIECAQGHQQBAg4B8KYzDEzUDupoLCkPAUZhFAYaAwUBg0EGAGAoWBwkBhAIWBwiBA6KrCOAwaCAIECkN9ARIfUBgoDBoIAgScWWEWATEBkiBQGCgMFAYKAygMGghmIFAYQGGgMFAYKAw4xi/8299Mn+CpvQAAAABJRU5ErkJggg==',
         '/apple-touch-icon.png': 'iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAADvElEQVR42u3dwU4TURiG4SmysxpIINGNeyONutTECzHxCog34B2414VrY7wDr8C4NGpovQShU1QCXRA3x42CEKe009I5Z87zhoXWmEznfH7v/7cVOo/evSkQE4OD/UiuZDWE4DyiIp4TWXEYsXFnbSOW5nAYUbZHLOGgFemgFczcHIpDcWiOlGbS9Y2iCI1/CQdohVlsK9Jh5gCtKA5aAa2AVtAWrWgOTGoO1RFnc5g5EHNz6A0jh1WWVmilFQx+jGK4DOGAbYVTNAeEA0vSipsQ2zRaag7QCmwraNmqojkMHAbSlGrDzIE0Zg7VwSnV4QCn0ErktfG9jO2SaEVvVIfDyxxqg1ZAK2pjkeGQDcMGraiNGlqB3qCVGGtjGPPl0YpkCAdqaYVX1IbmkAwDqWQscJWVDrsrraiN2ZsDy0rG/jCtC6YVyaAVychhW3l6/+Hj23dTvNeHv45vvXqeUjhCelpJ2INp3W1aQYu0kjAhsdazrXAirYBWFIfmgOZo2yZbpPXpGc0B4UAeq2zKXqEVtIPOg9cvcnvOVzor759sz/q3Xn788Pbrp8FoL6ttJcMXOuo85eH4aFDuGkgB4QCtLGjfCbndK82B6uboj/aKotjavOFeXNg2uXXsH630y92MItKpdcohO62c+X8r/b9LvCJBUfWubL9sc0oGZd0XskJu4ZhIm7rk5LmsrhjDpw1HmO7Onr44uLV5M51A7C60AXKbOWZ/vv0y6qBUBGLuIw60MvdJLDkuF0cBl62VWU7r238fnzM0Cw2B6rg0rdQ83Xje0jRyTIe5HUvUSgqojsi0knw2Aq0AtKI6aEU2aAXCgaVqJeT3GdLaTzn4DClgIDWQWmWlg1ZAK80VR0Er0iEdtAJaMY/SinTQCmjFPEor0kEroBXzqOZATs2RX3UE3xNMc2DO5jByGDloZW6tBFoBTpsDETC+9vnk192je7SS3LZyWT8tZXz9y7mgdA+j+HnstNJ0Z5xNxoQHhUMyIsoHrUS8rTR9NJoDwgFaSWtb6R70xms7VX/U+EuymqNhuge9KR9spDnyO5DI3lzp/uyN13f+/W0k96lz9dm2f76oaI4cqwO0AgMpaAVLD0eQDdAKaAW2FdAKaAW0AlqBcKD9WuEVaA4YSGGVBa2AVkAroBXQCloejiAdoBXQCmwroBXQCjQHUmsO1QHNAeEArUBzQDhAK9AcEA7QCjQHcK459AZoBbSChTaHmwDNgZmbQ3WAVkAroBXQCmgFtAJaAa2AVkArAK1gWn4DVfy81faf+mQAAAAASUVORK5CYII='
     };
-    /* 🟩 rev.8: cache shell dinaikkan ke v2 agar semua browser & PWA yang sudah
-       terpasang menyegarkan manifest (dgn related_applications) & shell terbaru. */
-    var __SW_SRC = "const CW='toko-shell-v2';\n" +
+    /* 🟩 rev.11: cache shell dinaikkan ke v3 agar semua browser & PWA yang sudah
+       terpasang menyegarkan manifest (dgn related_applications) & shell terbaru
+       — penting utk deteksi install/uninstal via getInstalledRelatedApps. */
+    var __SW_SRC = "const CW='toko-shell-v3';\n" +
         "const SHELL=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/apple-touch-icon.png'];\n" +
         "self.addEventListener('install',function(e){e.waitUntil(caches.open(CW).then(function(c){return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});\n" +
         "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CW}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});\n" +
@@ -2935,6 +2936,11 @@ function appRefresh(silent){
        cfg LAMA dipertahankan (jangan dikosongkan). */
     if(j&&j.ok)cfg=j;else if(!(j&&j.__net))cfg=null;
     if(cfg)updGreet();
+    /* 🟩 rev.11 (REQ-OWNER 2026-12-11: "saat di aplikasi login untuk di web
+       nyah jangan ikut login") — di WEB (browser) sesi/token DARI APLIKASI
+       diabaikan total: refresh (tombol ⟳ / tarik-turun) tetap menampilkan
+       GERBANG install / ✅ terpasang, tidak pernah masuk dashboard. */
+    if(!isStandalone()){renderAuth();probeInstalled();done();return}
     if(token){
       api('me','GET',null,function(m){
         if(m&&m.ok){user=m.user;setSaldo(user.saldo);catalog=[];goTab(curTab);done()}
@@ -2964,9 +2970,24 @@ var __instPrompt=null;
    Di Android, PWA berbagi penyimpanan (localStorage) dgn browser Chrome —
    flag ini terbaca juga saat halaman dibuka LAGI lewat browser. */
 function __markAppInstalled(){try{localStorage.setItem('wk_installed','1')}catch(e){}}
+/* 🟩 rev.11 (REQ-OWNER 2026-12-11: "jika aplikasi di hapus otomatis suruh
+   install aplikasi lagi") — penghapus flag "terpasang" yg sudah BASI.
+   Saat aplikasi DIHAPUS dari perangkat, flag localStorage bisa tertinggal →
+   web akan terus mengira aplikasi masih ada. Flag dihapus otomatis setiap
+   ada bukti aplikasi TIDAK terpasang (probe getInstalledRelatedApps kosong
+   di browser ATAU prompt install muncul lagi), sehingga web langsung balik
+   menampilkan tombol "Install aplikasi tokopulsa". */
+function __clearAppInstalled(){try{localStorage.removeItem('wk_installed')}catch(e){}}
 function appInstalledFlag(){try{return localStorage.getItem('wk_installed')==='1'}catch(e){return false}}
 function __inAppMode(){return isStandalone()||appInstalledFlag()}
-window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard();updInstAuth()});
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();__instPrompt=e;
+  /* 🟩 rev.11: prompt install MUNCUL LAGI = aplikasi TIDAK terpasang di
+     perangkat (browser hanya menawarkan prompt saat app belum ada) —
+     flag basi dihapus agar kartu langsung balik ke tombol install. */
+  if(appInstalledFlag()){__clearAppInstalled()}
+  updInstCard();updInstAuth();
+});
 window.addEventListener('appinstalled',function(){__instPrompt=null;__markAppInstalled();updInstCard();updInstAuth()});
 function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
 /* rev.8: di dalam APLIKASI langsung catat flag (sekali jalan saat script load) */
@@ -2997,14 +3018,27 @@ function updInstCard(){
    Deteksi: flag wk_installed (localStorage — ditulis saat event appinstalled
    & saat aplikasi dibuka standalone) + probe navigator.getInstalledRelatedApps()
    (menangkap HP yg memasang aplikasi SEBELUM pembaruan ini, flag-nya belum ada). */
+/* 🟩 rev.11: probe status install DUA ARAH (throttle 4 dtk biar tidak spam):
+   • terpasang → pasang flag (kartu/gerbang berubah jadi "✅ terpasang")
+   • dihapus   → flag basi dihapus (kartu/gerbang balik ke tombol install).
+     Deteksi "dihapus" hanya di WEB (browser): standalone berarti kita sedang
+     DI DALAM aplikasi — pasti terpasang, tidak boleh menghapus flag. */
+var __probeTs=0;
 function probeInstalled(){
   try{
     if(!navigator.getInstalledRelatedApps)return;
+    var __now=Date.now();if(__now-__probeTs<4000)return;__probeTs=__now;
     navigator.getInstalledRelatedApps().then(function(list){
-      if(list&&list.length&&!appInstalledFlag()){__markAppInstalled();updInstCard();updInstAuth()}
+      var inst=!!(list&&list.length);
+      if(inst&&!appInstalledFlag()){__markAppInstalled();updInstCard();updInstAuth()}
+      else if(!inst&&!isStandalone()&&appInstalledFlag()){__clearAppInstalled();updInstCard();updInstAuth()}
     }).catch(function(){})
   }catch(eGP){}
 }
+/* 🟩 rev.11: pantau status tiap 15 dtk selagi halaman web terbuka — kalau
+   aplikasi dihapus saat web terbuka, kartu otomatis balik ke tombol
+   "Install aplikasi tokopulsa" tanpa reload. */
+try{setInterval(function(){if(!isStandalone())probeInstalled()},15000)}catch(ePI2){}
 function updInstAuth(){
   var c=$('instAuthCard');if(!c)return;
   if(isStandalone()){c.style.display='none';return}
@@ -3016,7 +3050,7 @@ function updInstAuth(){
     ?'Aplikasi tokopulsa <b>sudah terpasang</b> di HP ini.<br>Buka aplikasinya untuk masuk &amp; belanja ya.'
     :'Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.';
   c.style.display='';
-  if(!done)probeInstalled();
+  probeInstalled(); /* 🟩 rev.11: probe SELALU jalan di web — juga saat status "terpasang" supaya aplikasi yg dihapus langsung ketahuan */
 }
 /* rev.5: pantau perubahan display-mode (install selesai di sesi yg sama —
    tombol langsung berganti jadi status tanpa reload). */
@@ -3161,6 +3195,11 @@ function renderAuth(){
      ada di perangkat (flag wk_installed + getInstalledRelatedApps).
      TANPA reload — updInstAuth() dipanggil ulang oleh listener appinstalled,
      matchMedia change & probeInstalled(). */
+  /* 🟩 rev.11 (REQ-OWNER 2026-12-11): web TIDAK IKUT LOGIN — boot()/appRefresh()
+     di browser tidak pernah memanggil /api/me walau ada sesi dari aplikasi,
+     jadi pengguna yang login di aplikasi tetap melihat GERBANG (install /
+     ✅ terpasang) saat membuka web di browser. Status kartu mengikuti
+     perangkat secara live (rev.10 + probe dua arah rev.11). */
   var __inApp=isStandalone(); /* 🟩 rev.9: hanya DI APLIKASI (standalone) yang dapat gerbang utuh — web SELALU pintu install, walau aplikasi sudah terpasang */
   var h='<div class="authhero"><div class="alogo">'+esc(init)+'</div><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
   if(__inApp){
@@ -4056,6 +4095,13 @@ function boot(){
   api('config','GET',null,function(j){
     cfg=(j&&j.ok)?j:null;
     if(cfg)updGreet();
+    /* 🟩 rev.11 (REQ-OWNER 2026-12-11: "saat di aplikasi login untuk di web
+       nyah jangan ikut login tetep menampilkan halaman install atau aplikasi
+       terpasang") — WEB (browser) TIDAK PERNAH ikut login walau ada sesi
+       aktif dari aplikasi: web selalu menampilkan gerbang install /
+       ✅ aplikasi terpasang sesuai kondisi perangkat. Auto-login /api/me
+       hanya dijalankan DI DALAM APLIKASI (standalone). */
+    if(!isStandalone()){renderAuth();probeInstalled();return}
     if(token){
       api('me','GET',null,function(m){
         if(m&&m.ok){__bootMsg=false;user=m.user;afterLogin()}
