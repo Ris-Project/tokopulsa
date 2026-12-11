@@ -623,7 +623,11 @@ async function handleRequest(request, env, ctx) {
     const isApi = url.pathname.startsWith('/api/');
     try {
       const bodyText = (request.method === 'GET' || request.method === 'HEAD') ? undefined : await request.text();
-      const resp = await doFetchSafe(stub, 'https://do' + url.pathname + url.search, { method: request.method, headers: request.headers, body: bodyText });
+      // 🟩 rev.8 (2026-12-11): teruskan origin ASLI (bukan base palsu https://do)
+      //   ke DO — webkuota kini membuat URL absolut yg benar (manifest
+      //   related_applications utk getInstalledRelatedApps) & request.url asli.
+      //   DO tidak melakukan routing ke host URL ini (in-process), jadi aman.
+      const resp = await doFetchSafe(stub, url.origin + url.pathname + url.search, { method: request.method, headers: request.headers, body: bodyText });
       if (resp.status >= 500) {
         console.warn('[web] DO gagal (status ' + resp.status + ') → sajikan halaman status mode terbatas ' + url.pathname);
         return isApi ? fbResponseJson() : fbResponseHtml();
