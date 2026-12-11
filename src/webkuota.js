@@ -1911,7 +1911,9 @@ module.exports = function initWebKuota(CTX) {
         '/icon-192.png': 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADzUlEQVR42u3bvWpUQRyG8UlI5/oRcEFvwWyIEhBEvAHvwM7KQvAC7LwGba3Eyt5LsFfcgKWFmOyHJmi0PRbCokmImzO7zsyZ34NFjCwcZ959n//sObty5/XLgELYOZjmdklrTdPYmFLIcLNW7UpBbFy6LEDoFGshUFhhGtNA6A4ChEiFMRiFaaCKDmLrfQEChSGlxRzj0ZUEURgoTAFRGCgMFAYFpIFgBkIxFURh8hMXIPmRHwoToZQBQknsfJ1kdT1OYRAgJD2FmYHKmn88kQgKA2YKswgFHcHGGggUBjiF8ZcGggDBKQzV+iu4G18OmW4ThSG2gZC9v76Mcw4QhfFXRIDER/04hWkfQzQKrB8zkP6hMPVDYSg0PcHnQORFYZ2sn1Epl0phECD1k1RhHCY9Gkh6BAglQmHqRwNJjwBJT7EK80li2vRMR0VfvwaSHgGSnoQKK/cQ9mDr5v2N7Q7swcWnT8xAiKHgLaAwRDZQ433rP1KpwiSIwkBhqLlJNRBiZyCoIKcw+aEwOMajQoVBfigMqVi59eJZ5UvwaPv2vWs3Wrzw7qvnbz59rH4G8lB9Wz5MR1aPwiBAoLCkh6C2K9AEq7c6nOx5G7XPT/V/VkMIw8meGCFWYcPx7u8fBv0r1mVe91WvsBM+iZ61kSShTYCqStJwsjf9+UMOYhQ2xyqPu5akxcx8jTvRZ7wbP5zszn4e9K+WFprd5ZzDKCx6P7IN0xJCg7MrbA7HHd2nJJFqGZfWK6CAlvdA2XDy+cTfLyRYi+4VCUqhME5B8L0wM3Qk7sYjyxlIBVFYTTGQHwoDhakgCpM9CgMECP9LYU31z9S1n4CaxuppIAgQkp7CfC+saf9CCvMeggCBwgp1H4WJAQQIKRXGRBEv9FC9NYiLnhkIoDAFRGGGIAoDhSkgBaSBYAYyRVOY/FQRIPmRHwozRVOY/DiFoU6FIWsOz7/986+979dzUxiHxShsuat3eOHd8Tz1vm1RGNqk5/TfCxDmTUk+GaKwYr8XlsfGaSAIECisVPdRmBjkSe9gs/W/ChBOS0k+6QkhrJx7/NBWZX2eX3//V3r2N7O6PHfjs++h/cGR2ccpDJ06hVkEUBhSBUh8QGEwRMMMBAoDKAwUBgoDhQEChGUrjMOggSBAoDBoIECAQGHQQBAg4B8KYzDEzUDupoLCkPAUZhFAYaAwUBg0EGAGAoWBwkBhAIWBwiBA6KrCOAwaCAIECkN9ARIfUBgoDBoIAgScWWEWATEBkiBQGCgMFAYKAygMGghmIFAYQGGgMFAYKAw4xi/8299Mn+CpvQAAAABJRU5ErkJggg==',
         '/apple-touch-icon.png': 'iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAADvElEQVR42u3dwU4TURiG4SmysxpIINGNeyONutTECzHxCog34B2414VrY7wDr8C4NGpovQShU1QCXRA3x42CEKe009I5Z87zhoXWmEznfH7v/7cVOo/evSkQE4OD/UiuZDWE4DyiIp4TWXEYsXFnbSOW5nAYUbZHLOGgFemgFczcHIpDcWiOlGbS9Y2iCI1/CQdohVlsK9Jh5gCtKA5aAa2AVtAWrWgOTGoO1RFnc5g5EHNz6A0jh1WWVmilFQx+jGK4DOGAbYVTNAeEA0vSipsQ2zRaag7QCmwraNmqojkMHAbSlGrDzIE0Zg7VwSnV4QCn0ErktfG9jO2SaEVvVIfDyxxqg1ZAK2pjkeGQDcMGraiNGlqB3qCVGGtjGPPl0YpkCAdqaYVX1IbmkAwDqWQscJWVDrsrraiN2ZsDy0rG/jCtC6YVyaAVychhW3l6/+Hj23dTvNeHv45vvXqeUjhCelpJ2INp3W1aQYu0kjAhsdazrXAirYBWFIfmgOZo2yZbpPXpGc0B4UAeq2zKXqEVtIPOg9cvcnvOVzor759sz/q3Xn788Pbrp8FoL6ttJcMXOuo85eH4aFDuGkgB4QCtLGjfCbndK82B6uboj/aKotjavOFeXNg2uXXsH630y92MItKpdcohO62c+X8r/b9LvCJBUfWubL9sc0oGZd0XskJu4ZhIm7rk5LmsrhjDpw1HmO7Onr44uLV5M51A7C60AXKbOWZ/vv0y6qBUBGLuIw60MvdJLDkuF0cBl62VWU7r238fnzM0Cw2B6rg0rdQ83Xje0jRyTIe5HUvUSgqojsi0knw2Aq0AtKI6aEU2aAXCgaVqJeT3GdLaTzn4DClgIDWQWmWlg1ZAK80VR0Er0iEdtAJaMY/SinTQCmjFPEor0kEroBXzqOZATs2RX3UE3xNMc2DO5jByGDloZW6tBFoBTpsDETC+9vnk192je7SS3LZyWT8tZXz9y7mgdA+j+HnstNJ0Z5xNxoQHhUMyIsoHrUS8rTR9NJoDwgFaSWtb6R70xms7VX/U+EuymqNhuge9KR9spDnyO5DI3lzp/uyN13f+/W0k96lz9dm2f76oaI4cqwO0AgMpaAVLD0eQDdAKaAW2FdAKaAW0AlqBcKD9WuEVaA4YSGGVBa2AVkAroBXQCloejiAdoBXQCmwroBXQCjQHUmsO1QHNAeEArUBzQDhAK9AcEA7QCjQHcK459AZoBbSChTaHmwDNgZmbQ3WAVkAroBXQCmgFtAJaAa2AVkArAK1gWn4DVfy81faf+mQAAAAASUVORK5CYII='
     };
-    var __SW_SRC = "const CW='toko-shell-v1';\n" +
+    /* 🟩 rev.8: cache shell dinaikkan ke v2 agar semua browser & PWA yang sudah
+       terpasang menyegarkan manifest (dgn related_applications) & shell terbaru. */
+    var __SW_SRC = "const CW='toko-shell-v2';\n" +
         "const SHELL=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/apple-touch-icon.png'];\n" +
         "self.addEventListener('install',function(e){e.waitUntil(caches.open(CW).then(function(c){return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});\n" +
         "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CW}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});\n" +
@@ -1970,17 +1972,25 @@ module.exports = function initWebKuota(CTX) {
                     if (__cMn && __cMn.tema) __tcol = TEMAWEB.metaColorOf(String(__cMn.tema)) || __tcol;
                 } catch (eMn) {}
                 const __man = {
+                    id: '/',
                     name: __nm + ' - Beli Pulsa, Kuota & PPOB',
                     short_name: __nm,
                     description: 'Beli pulsa, kuota, e-wallet, PLN & top up game langsung dari web.',
                     start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait',
                     background_color: '#f1f4f5', theme_color: __tcol,
+                    /* 🟩 rev.8 (REQ-OWNER 2026-12-11): deklarasi related_applications
+                       platform 'webapp' — WAJIB agar navigator.getInstalledRelatedApps()
+                       di halaman web bisa mendeteksi aplikasi yang sudah terpasang di
+                       perangkat (dipakai untuk mengembalikan gerbang utuh di web). */
+                    related_applications: [{ platform: 'webapp', url: (url && url.origin ? url.origin : '') + '/manifest.webmanifest' }],
                     icons: [
                         { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
                         { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
                     ]
                 };
-                return new Response(JSON.stringify(__man), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=1800' } });
+                /* 🟩 rev.8: max-age 1800 → 300 dtk (5 menit) supaya manifest baru
+                   (dgn related_applications) cepat terbaca browser & service worker. */
+                return new Response(JSON.stringify(__man), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
             }
             if (method === 'GET' && pathname === '/sw.js') {
                 return new Response(__SW_SRC, { headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' } });
@@ -2949,32 +2959,55 @@ function appRefresh(silent){
    Perubahan display-mode dipantau live lewat matchMedia('change') sehingga
    begitu selesai install, tombol langsung berganti jadi status TANPA reload. */
 var __instPrompt=null;
+/* 🟩 rev.8 (REQ-OWNER: "walau pun aplikasi sudah di install halaman web tetep
+   gituh") — penanda PERSISTEN "aplikasi sudah terpasang di perangkat ini".
+   Di Android, PWA berbagi penyimpanan (localStorage) dgn browser Chrome —
+   flag ini terbaca juga saat halaman dibuka LAGI lewat browser. */
+function __markAppInstalled(){try{localStorage.setItem('wk_installed','1')}catch(e){}}
+function appInstalledFlag(){try{return localStorage.getItem('wk_installed')==='1'}catch(e){return false}}
+function __inAppMode(){return isStandalone()||appInstalledFlag()}
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard();updInstAuth()});
-window.addEventListener('appinstalled',function(){__instPrompt=null;updInstCard();updInstAuth()});
+window.addEventListener('appinstalled',function(){__instPrompt=null;__markAppInstalled();updInstCard();if($('instAuthCard'))renderAuth()});
 function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
+/* rev.8: di dalam APLIKASI langsung catat flag (sekali jalan saat script load) */
+if(isStandalone())__markAppInstalled();
 function updInstCard(){
   var card=$('instCard'),btn=$('instBtn'),st=$('instStatus');if(!card||!btn)return;
-  if(isStandalone()){
-    /* rev.5: di APLIKASI kartu tetap utuh — tombol hilang, status hijau tampil */
+  if(__inAppMode()){
+    /* rev.8: di aplikasi ATAU saat aplikasi sudah terpasang di perangkat →
+       tombol hilang, status hijau tampil (kartu tetap utuh). */
     btn.style.display='none';
     if(st)st.style.display='';
     card.style.display='';
     return;
   }
-  /* di WEB (browser): tombol install tampil, status disembunyikan */
+  /* di WEB (belum terpasang): tombol install tampil, status disembunyikan */
   if(st)st.style.display='none';
   btn.style.display='';
   card.style.display='';
 }
-/* rev.6: kartu install di GERBANG (sebelum login) — tampil hanya di browser;
-   di dalam aplikasi (standalone) gerbang tetap utuh tanpa kartu ini. */
+/* rev.6/rev.8: kartu install di GERBANG (sebelum login) — hanya untuk browser
+   yang aplikasinya BELUM terpasang di perangkat. Bila sudah terpasang
+   (standalone ATAU flag tercatat) kartu disembunyikan dan renderAuth menampilkan
+   GERBANG UTUH (Masuk/Daftar kembali normal di web). */
 function updInstAuth(){
   var c=$('instAuthCard');if(!c)return;
-  c.style.display=isStandalone()?'none':'';
+  if(__inAppMode()){c.style.display='none';return}
+  c.style.display='';
+  /* 🟩 rev.8: deteksi RESMI Chrome — bila aplikasi sudah terpasang di perangkat
+     ini tapi flag belum tercatat (mis. install dilakukan sebelum update ini),
+     tandai flag lalu render GERBANG UTUH (halaman web tidak "tetep gituh"). */
+  try{
+    if(navigator.getInstalledRelatedApps){
+      navigator.getInstalledRelatedApps().then(function(ra){
+        if(ra&&ra.length){__markAppInstalled();if($('instAuthCard'))renderAuth()}
+      }).catch(function(eGRA2){});
+    }
+  }catch(eGRA){}
 }
 /* rev.5: pantau perubahan display-mode (install selesai di sesi yg sama —
    tombol langsung berganti jadi status tanpa reload). */
-try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard();updInstAuth()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
+try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard();if($('instAuthCard')&&__inAppMode())renderAuth();else updInstAuth()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
 function installApp(){
   if(!__instPrompt){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama');return}
   try{__instPrompt.prompt()}catch(eIP){__instPrompt=null;return}
@@ -3079,16 +3112,19 @@ function renderAuth(){
      tepat di bawah nama, teks bantuan login dipecah jadi 2 baris. */
   /* 🟩 rev.7 (REQ-OWNER 2026-12-11): "hapus gerbang login dan daftar nya kn
      sekarang pake aplikasi, untuk aplikasi tetep utuh" —
-     • DI WEB (browser): form MASUK/DAFTAR DIHAPUS dari gerbang. Pengunjung web
-       langsung disodori AJAKAN INSTALL APLIKASI tokopulsa saja (kartu hijau) —
-       web kini murni pintu masuk untuk memasang aplikasi. User yang masih
-       menyimpan sesi aktif tetap masuk web normal (boot → /api/me OK).
+     • DI WEB (browser, aplikasi BELUM terpasang): form MASUK/DAFTAR DIHAPUS
+       dari gerbang. Pengunjung web langsung disodori AJAKAN INSTALL APLIKASI
+       tokopulsa saja (kartu hijau) — web kini murni pintu masuk memasang
+       aplikasi. User ber-sesi aktif tetap masuk web normal (boot → /api/me OK).
+     • rev.8: begitu aplikasi TERPASANG di perangkat (flag localStorage atau
+       getInstalledRelatedApps), web di browser kembali ke GERBANG UTUH —
+       Masuk/Daftar tampil normal lagi (tidak "tetep gituh" selamanya).
      • DI APLIKASI (standalone/terpasang): gerbang TETAP UTUH — kartu
        Masuk/Daftar lengkap persis seperti sebelumnya (sumber utama login &
        pendaftaran sekarang lewat aplikasi).
      Catatan teknis rev.6 tetap berlaku: dialog install bawaan browser hanya
      bisa dibuka lewat 1x tap tombol (aturan keamanan browser). */
-  var __inApp=isStandalone();
+  var __inApp=__inAppMode(); /* 🟩 rev.8: standalone ATAU aplikasi sudah terpasang di perangkat (flag) */
   var h='<div class="authhero"><div class="alogo">'+esc(init)+'</div><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
   if(__inApp){
     /* 🟩 rev.7: DI APLIKASI — gerbang UTUH (Masuk/Daftar lengkap); kartu
