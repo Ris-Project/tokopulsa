@@ -2940,27 +2940,34 @@ function appRefresh(silent){
    menggantikan Download APK yang dihapus. Kartu TANPA deskripsi/panduan
    (REQ-OWNER: "jangan ditampilkan kata-kata ini") — hanya tombol hijau.
    Chrome/Android: dialog install bawaan browser saat tombol ditekan.
-   rev.4 (REQ-OWNER 2026-12-11): tombol di-RENAME jadi "📲 Install aplikasi
-   tokopulsa", dan bila aplikasi SUDAH TERPASANG (mode standalone) kartu
-   install LANGSUNG MENGHILANG SELURUHNYA (tombol + kartu — tanpa teks
-   "Aplikasi sudah terpasang"). Perubahan display-mode dipantau live lewat
-   matchMedia('change') sehingga tombol hilang TANPA reload halaman. */
+   rev.5 (REQ-OWNER 2026-12-11): "untuk web nya khusus buat install aplikasi,
+   tapi untuk di aplikasi tetep utuh" — artinya:
+   • WEB (browser, belum terpasang)  → tombol "📲 Install aplikasi tokopulsa"
+     tampil (khusus berfungsi utk install aplikasi).
+   • DI APLIKASI (standalone/terpasang) → kartu TETAP UTUH, hanya TOMBOLNYA
+     yang hilang otomatis & diganti status hijau "✅ Aplikasi sudah terpasang".
+   Perubahan display-mode dipantau live lewat matchMedia('change') sehingga
+   begitu selesai install, tombol langsung berganti jadi status TANPA reload. */
 var __instPrompt=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__instPrompt=e;updInstCard()});
 window.addEventListener('appinstalled',function(){__instPrompt=null;updInstCard()});
 function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
 function updInstCard(){
-  var card=$('instCard'),btn=$('instBtn');if(!card||!btn)return;
+  var card=$('instCard'),btn=$('instBtn'),st=$('instStatus');if(!card||!btn)return;
   if(isStandalone()){
-    /* rev.4: sudah terpasang → kartu & tombol HILANG total */
-    card.style.display='none';
+    /* rev.5: di APLIKASI kartu tetap utuh — tombol hilang, status hijau tampil */
+    btn.style.display='none';
+    if(st)st.style.display='';
+    card.style.display='';
     return;
   }
+  /* di WEB (browser): tombol install tampil, status disembunyikan */
+  if(st)st.style.display='none';
   btn.style.display='';
   card.style.display='';
 }
-/* rev.4: pantau perubahan display-mode (install selesai di sesi yg sama —
-   tombol hilang otomatis tanpa reload). */
+/* rev.5: pantau perubahan display-mode (install selesai di sesi yg sama —
+   tombol langsung berganti jadi status tanpa reload). */
 try{if(window.matchMedia){var __dmQ=window.matchMedia('(display-mode: standalone)');var __dmFn=function(){updInstCard()};if(__dmQ.addEventListener)__dmQ.addEventListener('change',__dmFn);else if(__dmQ.addListener)__dmQ.addListener(__dmFn)}}catch(eDM){}
 function installApp(){
   if(!__instPrompt){toast('Buka menu browser → pilih Install app / Tambahkan ke layar utama');return}
@@ -3632,11 +3639,12 @@ function renderInfo(){
      (info baru otomatis menggantikan info lama). Kartu "Produk Gangguan"
      DIHAPUS — semua produk normal & bisa dibeli. */
   h+='<div id="infoFeed" class="card"><div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="spin"></span><span class="mut">Memuat informasi...</span></div></div>';
-  /* 🟩 REQ-OWNER (2026-12-11 rev.4): kartu INSTALL APP tanpa deskripsi/panduan
-     — hanya tombol "📲 Install aplikasi tokopulsa" (rename dari "Install App").
-     Bila aplikasi SUDAH TERPASANG (standalone) kartu ini LANGSUNG MENGHILANG
-     seluruhnya — dikendalikan updInstCard() (rev.4). Logika di blok JS INSTALL APP. */
-  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button></div>';
+  /* 🟩 REQ-OWNER (2026-12-11 rev.5): kartu INSTALL APP tanpa deskripsi/panduan
+     — tombol "📲 Install aplikasi tokopulsa" HANYA tampil di WEB (browser).
+     Di DALAM APLIKASI (standalone) kartu tetap UTUH: tombol hilang otomatis &
+     diganti status hijau "✅ Aplikasi sudah terpasang" (#instStatus, awalnya
+     display:none — dikendalikan updInstCard()). Logika di blok JS INSTALL APP. */
+  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
