@@ -3228,7 +3228,7 @@ function renderAuth(){
        "✅ Aplikasi tokopulsa terpasang" (sudah terpasang) — pemilihan varian
        dijalankan updInstAuth(). */
     h+='<div class="card" id="instAuthCard" style="display:none">'+
-       '<div id="instAuthBtnWrap"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button></div>'+
+       '<div id="instAuthBtnWrap"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button></div>'+
        '<div id="instAuthDone" style="display:none;background:#e9fbf2;border:1.5px solid #25d366;border-radius:14px;padding:14px 12px;text-align:center;color:#0e9d58;font-weight:700;font-size:15.5px">✅ Aplikasi tokopulsa terpasang</div>'+
        '</div>'+
        '<p class="mut center" id="instAuthHint" style="margin:12px 0 4px;line-height:1.75">Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.</p>';
@@ -3805,7 +3805,7 @@ function renderInfo(){
      Di DALAM APLIKASI (standalone) kartu tetap UTUH: tombol hilang otomatis &
      diganti status hijau "✅ Aplikasi sudah terpasang" (#instStatus, awalnya
      display:none — dikendalikan updInstCard()). Logika di blok JS INSTALL APP. */
-  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()">📲 Install aplikasi tokopulsa</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
+  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
