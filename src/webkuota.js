@@ -1569,7 +1569,7 @@ module.exports = function initWebKuota(CTX) {
         await mirrorToBotTransactions(order, status, sn, msgText);
         if (status === 'SUCCESS') {
             const snLabel = kat === 'pln' ? 'TOKEN PLN' : 'SN/Ref';
-            await notifyAdmin(`🎉 <b>PEMBELIAN WEB SUKSES</b>\n\n👤 User: <code>${maskPhone(userPhone || order.destination)}</code>\n📦 Produk: ${escapeHtml(order.product_name)}\n🎯 Tujuan: <code>${escapeHtml(order.destination)}</code>\n💵 Harga: ${formatRupiah(order.harga)}\n🧾 Ref: <code>WK-${String(order.id).padStart(6, '0')}</code>\n${sn ? `🔑 ${snLabel}: <code>${escapeHtml(sn)}</code>\n` : ''}🌐 Sumber: Web (tanpa Telegram)`);
+            await notifyAdmin(`🎉 <b>PEMBELIAN WEB SUKSES</b>\n\n👤 User: <code>${maskPhone(userPhone || order.destination)}</code>\n📦 Produk: ${escapeHtml(order.product_name)}\n🎯 Tujuan: <code>${escapeHtml(order.destination)}</code>\n💵 Harga: ${formatRupiah(order.harga)}\n🧾 Ref: <code>WK-${String(order.id).padStart(6, '0')}</code>\n${sn ? `🔑 ${snLabel}: <code>${escapeHtml(sn)}</code>\n` : ''}🌐 Sumber: Web`);
             // 🟩 v9.54: NOTIP WEB → CHANNEL TOKO PULSA — posting sukses ke
             //   @TokoPulsaa (social proof). Tanpa SN/token & nomor di-mask.
             try {
@@ -2444,7 +2444,7 @@ module.exports = function initWebKuota(CTX) {
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=17">
 <link rel="icon" href="/icon-192.png?v=17" sizes="192x192" type="image/png">
 <link rel="icon" href="/icon-512.png?v=17" sizes="512x512" type="image/png">
-<title>` + storeName + ` — Beli Pulsa, Kuota & PPOB (Tanpa Telegram)</title>
+<title>` + storeName + ` — Beli Pulsa, Kuota & PPOB</title>
 <style>
 :root{--t1:#12a590;--t2:#0b7f70;--t3:#0d8a7c;--tdk:#086558;--bg:#f1f4f5;--card:#ffffff;--line:#e2ebe8;--txt:#1d3430;--mut:#7d918d;--err:#d64545}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}

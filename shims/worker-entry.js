@@ -705,7 +705,7 @@ async function handleRequest(request, env, ctx) {
   return json({
     ok: true,
     service: 'bot-gmail-buyer + ppob + webkuota (Cloudflare Workers, 3 bot + web store)',
-    hint: 'GET / (toko web tanpa Telegram) | GET /health | GET /setup?secret=... | POST /webhook/main | POST /webhook/buyer | POST /webhook/ppob | POST /webhook/casaku',
+    hint: 'GET / (toko web) | GET /health | GET /setup?secret=... | POST /webhook/main | POST /webhook/buyer | POST /webhook/ppob | POST /webhook/casaku',
   });
 }
 
