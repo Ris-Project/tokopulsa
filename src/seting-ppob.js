@@ -39,13 +39,13 @@
 
 module.exports = {
     // 🔴 Token bot KETIGA dari @BotFather (buat bot baru!)
-    BOT_TOKEN: "9051446083:AAGcyrBTDnliQ4z6KX4AbY6rr82BS4kAF-k",
+    BOT_TOKEN: "9208917695:AAELUJ7qRZLE4nhIArZq0MgkhMq-fJs9zxo",
 
     // 👑 ID admin bot PPOB (kosong = ikut USER_ID di seting.json)
     ADMIN_ID: "7545471466",
 
     // 🤖 Username bot PPOB tanpa @ (untuk link referral & tampilan menu)
-    BOT_USERNAME: "OrderDattabot",
+    BOT_USERNAME: "TokoPulsax_bot",
 
     // 🛒 [URL WEB TOKO] — URL tombol "🛒 Belanja di Web" pada notip channel
     //    (v9.58: pindahan dari seting.json). Ganti link di SINI saja.
