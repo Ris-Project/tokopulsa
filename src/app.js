@@ -1783,6 +1783,16 @@ try { require('./modules/gmail')(CTX); } catch (eGmLoad) {
 }
 
 // ==========================================================
+// 🌐 MODUL FREELANCE WEB — proses setoran/WD/user/lupa-pass WEB
+//    GMAIL FREELANCE LANGSUNG DARI BOT (tombol fgw:* + /webpanel).
+//    Bersatu dengan bot: admin tidak perlu buka panel web lagi.
+//    Modul sendiri + aman gagal — web down TIDAK mengganggu bot.
+// ==========================================================
+try { require('./modules/freelanceweb')(CTX); } catch (eFwLoad) {
+    console.error('⚠️ [FWEB] modules/freelanceweb.js gagal dimuat (bot tetap jalan normal):', (eFwLoad && eFwLoad.message) || eFwLoad);
+}
+
+// ==========================================================
 // 🚀 /START & /MENU BOT UTAMA — LANGSUNG MENU GMAIL (tanpa HUB)
 //   [FIX "respon ga muncul"] Dulu bot utama TIDAK PUNYA handler /start
 //   (gmailStartHandler hanya didefinisikan modul Gmail, tidak pernah
