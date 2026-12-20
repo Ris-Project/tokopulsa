@@ -31,7 +31,7 @@
   "GITHUB_DB_REPO": "Ris-Project/tokopulsa",
   "GITHUB_DB_FILE": "databaseglobal.json",
   "GITHUB_DB_BRANCH": "main",
-  "GITHUB_DB_INTERVAL_MINUTES": 30,
+  "GITHUB_DB_INTERVAL_MINUTES": 2,
   "GITHUB_DB_SKIP_TABLES": "web_sessions",
   "GITHUB_UPTIME_INTERVAL_MINUTES": 15,
   "FREELANCE_WEB_URL": "https://buatgmail.hasilkancuan.my.id",
