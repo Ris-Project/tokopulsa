@@ -351,10 +351,23 @@ module.exports = function initFreelanceWebModule(CTX) {
                 const email = String(it.email || '').toLowerCase().trim();
                 if (!email || !it.password) continue;
                 try {
-                    const row = db.prepare(`SELECT id, task_status FROM emails WHERE email = ?`).get(email);
+                    const row = db.prepare(`SELECT id, task_status, status, password, first_name, last_name, birth_year FROM emails WHERE email = ?`).get(email);
                     if (row) {
                         // 🛡️ jangan ganggu baris bot yang sedang/sudah berjalan
                         if (KEEP_BOT.has(String(row.task_status || ''))) { skipped++; continue; }
+                        // 🛡️ ANTI-SPAM: baris sudah 'Checking' + 'used' & data
+                        //     identik (password/nama/tahun sama persis) = BENAR2
+                        //     tidak ada perubahan → JANGAN di-UPDATE & jangan
+                        //     dihitung 'Diperbarui'. Tanpa ini pull tiap 60 detik
+                        //     selalu menghitung update yang sama → notif
+                        //     "STOK WEB MASUK BOT-BUYER" spam tiap menit.
+                        const same = String(row.task_status || '') === 'Checking' &&
+                                     String(row.status || '') === 'used' &&
+                                     String(row.password || '') === String(it.password) &&
+                                     String(row.first_name || '') === String(it.first_name || '') &&
+                                     String(row.last_name || '') === String(it.last_name || '') &&
+                                     String(row.birth_year || '') === String(it.birth_year || '');
+                        if (same) { skipped++; continue; }
                         db.prepare(`UPDATE emails SET task_status = 'Checking', status = 'used', password = ?, first_name = ?, last_name = ?, birth_year = ? WHERE id = ?`)
                           .run(String(it.password), String(it.first_name || ''), String(it.last_name || ''), String(it.birth_year || ''), row.id);
                         updated++;
