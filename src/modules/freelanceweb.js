@@ -302,10 +302,15 @@ module.exports = function initFreelanceWebModule(CTX) {
     const SOLD_BOT = ['Approved', 'SoldBuyer', 'GaransiHold'];
     const KEEP_BOT = new Set([...SOLD_BOT, 'BuyerPending', 'Rejected', 'Active', 'Pending']);
     let __pullBusy = false, __pullLast = 0, __pullDb = null;
+    let __lastErr = { msg: '', at: 0 };
 
     function pullDb() {
         if (!__pullDb) {
-            const Database = CTX.require('better-sqlite3');
+            // 🟩 pakai require biasa (alias esbuild → shim) — PERSIS gmail.js.
+            //     CTX.require (createRequire) TIDAK bisa resolve 'better-sqlite3'
+            //     di bundle Workers → puller gagal diam-diam.
+            const R = (typeof require === 'function') ? require : CTX.require;
+            const Database = R('better-sqlite3');
             __pullDb = new Database('database.db');
         }
         return __pullDb;
@@ -359,6 +364,13 @@ module.exports = function initFreelanceWebModule(CTX) {
             }
             if (added || updated || removed) {
                 console.log(TAG, `stok dijual web → bot-buyer: +${added} baru, ${updated} update, -${removed} hapus, ${skipped} skip`);
+                // 📋 catat status di DB (terlihat di dump databaseglobal.json →
+                //     mudah dipantau/diagnosa dari mana saja)
+                try {
+                    db.prepare(`INSERT INTO settings (key, value) VALUES ('fweb_last_pull', ?)
+                                ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+                      .run(new Date().toISOString() + ` | +${added} ~${updated} -${removed} skip${skipped}`);
+                } catch (e3b) {}
                 try {
                     await bot.telegram.sendMessage(ADMIN_ID,
                         `${SEP}\n🛒 <b>STOK WEB MASUK BOT-BUYER</b>\n${SEP}\n\n` +
@@ -373,6 +385,17 @@ module.exports = function initFreelanceWebModule(CTX) {
         } catch (e) {
             const msg = String((e && e.response && e.response.data && e.response.data.error) || (e && e.message) || e);
             console.error(TAG, 'pullStokDijual gagal (dibiarkan, coba lagi):', msg);
+            // 📋 catat juga error terakhir (diagnosa via dump) — dedupe: hanya
+            //     tulis bila pesan berubah / >10 menit (anti churn dump)
+            if (msg !== __lastErr.msg || (Date.now() - __lastErr.at) > 10 * 60 * 1000) {
+                __lastErr = { msg, at: Date.now() };
+                try {
+                    const db = pullDb();
+                    db.prepare(`INSERT INTO settings (key, value) VALUES ('fweb_last_error', ?)
+                                ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+                      .run(new Date().toISOString() + ' | ' + msg.slice(0, 200));
+                } catch (e5) { /* DB belum bisa dibuka */ }
+            }
         } finally {
             __pullBusy = false;
         }
