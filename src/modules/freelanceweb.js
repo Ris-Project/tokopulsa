@@ -15,8 +15,13 @@
 //       konfirmasi (sama rasa dengan aksi panel admin bot Gmail).
 //   • Perintah /webpanel → menu lengkap: Setoran, Withdraw, User,
 //     Lupa Password, Statistik web.
+//   • 🛒 SINKRON STOK DIJUAL (baru): akun web yang di-mark "🔍 Sedang Dijual"
+//     ditarik otomatis tiap ~1 menit → masuk DB bot dgn task_status 'Checking'
+//     → LANGSUNG bisa dibeli pembeli di BOT BUYER. Kalau terjual di bot-buyer,
+//     worker freelancegmail men-sinkron balik status + escrow reward otomatis
+//     (baca dump databaseglobal.json).
 //   • Konfigurasi (seting.json — vars):
-//       FREELANCE_WEB_URL     (default: https://freelancegmail.riswanxproject.workers.dev)
+//       FREELANCE_WEB_URL     (default: https://buatgmail.hasilkancuan.my.id)
 //       FREELANCE_WEB_SECRET  (default: sama dgn SETUP_SECRET web)
 //   • Aman gagal: semua error ditangkap (answerCbQuery alert) —
 //     bot utama TIDAK terganggu walau web sedang down.
@@ -30,7 +35,7 @@ module.exports = function initFreelanceWebModule(CTX) {
     const TAG = '[FWEB]';
     const SEP = '✨━━━━━━━━━━━━━━━━━━━━━━━━━━━━✨';
     const ADMIN_ID = String(ADMIN || vars.GMAIL_ADMIN_ID || '');
-    const WEB_URL = String(vars.FREELANCE_WEB_URL || 'https://freelancegmail.riswanxproject.workers.dev').replace(/\/+$/, '');
+    const WEB_URL = String(vars.FREELANCE_WEB_URL || 'https://buatgmail.hasilkancuan.my.id').replace(/\/+$/, '');
     const WEB_SECRET = String(vars.FREELANCE_WEB_SECRET || 'fg3fda78591748454252e217b4131cc5b2e26837ae');
 
     console.log(`${TAG} modul siap — panel web via bot (${WEB_URL})`);
@@ -274,4 +279,107 @@ module.exports = function initFreelanceWebModule(CTX) {
             try { await ctx.answerCbQuery(`❌ ${msg.slice(0, 180)}`, { show_alert: true }); } catch (e2) {}
         }
     });
+
+    // ==========================================================
+    // 🛒 SINKRON STOK DIJUAL WEB → BOT-BUYER (jembatan dua arah)
+    // ----------------------------------------------------------
+    // Alur:
+    //   1. Worker web → admin (web/bot) menandai setoran "🔍 Sedang Dijual"
+    //      (task_status 'Checking') di web worker freelancegmail.
+    //   2. PULLER ini (cron per menit + interval) memanggil bridge
+    //      {action:'stok.dijual'} → ambil daftar akun Checking.
+    //   3. Akun di-upsert ke DB bot (tabel emails, task_status 'Checking')
+    //      → stok jualan BOT BUYER otomatis nambah (bot-buyer menjual
+    //      persis email dgn task_status 'Checking').
+    //   4. Pembeli bayar di bot-buyer → task_status 'SoldBuyer' → dump
+    //      GitHub → worker web sinkron balik → reward worker escrow cair.
+    //   5. Akun dibatalkan di web (Rejected / dijual manual) → bridge
+    //      mengirim daftar 'revoked' → baris dihapus dari DB bot
+    //      (kecuali sudah dibeli/terjual di bot).
+    // Aman: baris bot yang sudah Approved/SoldBuyer/GaransiHold/BuyerPending
+    // TIDAK pernah diubah/dihapus — penjualan berjalan tidak terganggu.
+    // ==========================================================
+    const SOLD_BOT = ['Approved', 'SoldBuyer', 'GaransiHold'];
+    const KEEP_BOT = new Set([...SOLD_BOT, 'BuyerPending', 'Rejected', 'Active', 'Pending']);
+    let __pullBusy = false, __pullLast = 0, __pullDb = null;
+
+    function pullDb() {
+        if (!__pullDb) {
+            const Database = CTX.require('better-sqlite3');
+            __pullDb = new Database('database.db');
+        }
+        return __pullDb;
+    }
+
+    async function pullStokDijual() {
+        if (__pullBusy) return;
+        const now = Date.now();
+        if (now - __pullLast < 55 * 1000) return;   // maks 1x per ~1 menit
+        __pullLast = now;
+        __pullBusy = true;
+        try {
+            const d = await bridge('stok.dijual');
+            const items = d.items || [];
+            const revoked = d.revoked || [];
+            if (!items.length && !revoked.length) return;
+            const db = pullDb();
+            let added = 0, updated = 0, removed = 0, skipped = 0;
+            const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
+            for (const it of items) {
+                const email = String(it.email || '').toLowerCase().trim();
+                if (!email || !it.password) continue;
+                try {
+                    const row = db.prepare(`SELECT id, task_status FROM emails WHERE email = ?`).get(email);
+                    if (row) {
+                        // 🛡️ jangan ganggu baris bot yang sedang/sudah berjalan
+                        if (KEEP_BOT.has(String(row.task_status || ''))) { skipped++; continue; }
+                        db.prepare(`UPDATE emails SET task_status = 'Checking', status = 'used', password = ?, first_name = ?, last_name = ?, birth_year = ? WHERE id = ?`)
+                          .run(String(it.password), String(it.first_name || ''), String(it.last_name || ''), String(it.birth_year || ''), row.id);
+                        updated++;
+                    } else {
+                        db.prepare(`INSERT INTO emails (task_id, email, password, first_name, last_name, birth_year, status, task_status, created_at)
+                                    VALUES (?, ?, ?, ?, ?, ?, 'used', 'Checking', ?)`)
+                          .run(String(it.task_id || ('WEB#' + it.id)), email, String(it.password),
+                               String(it.first_name || ''), String(it.last_name || ''), String(it.birth_year || ''), nowStr);
+                        added++;
+                    }
+                } catch (e1) { console.error(TAG, 'stok.dijual apply gagal:', (e1 && e1.message) || e1); }
+            }
+            for (const it of revoked) {
+                const email = String(it.email || '').toLowerCase().trim();
+                if (!email) continue;
+                try {
+                    const row = db.prepare(`SELECT id, task_status FROM emails WHERE email = ?`).get(email);
+                    const ts = String(row && row.task_status || '');
+                    if (row && !SOLD_BOT.includes(ts) && ts !== 'BuyerPending') {
+                        db.prepare(`DELETE FROM emails WHERE id = ?`).run(row.id);
+                        removed++;
+                    }
+                } catch (e2) { console.error(TAG, 'stok.dijual revoke gagal:', (e2 && e2.message) || e2); }
+            }
+            if (added || updated || removed) {
+                console.log(TAG, `stok dijual web → bot-buyer: +${added} baru, ${updated} update, -${removed} hapus, ${skipped} skip`);
+                try {
+                    await bot.telegram.sendMessage(ADMIN_ID,
+                        `${SEP}\n🛒 <b>STOK WEB MASUK BOT-BUYER</b>\n${SEP}\n\n` +
+                        `➕ Akun baru dijual: <b>${added}</b>\n♻️ Diperbarui: ${updated}\n🗑️ Dihapus dari stok jualan: ${removed}\n\n` +
+                        (items.length ? `📧 Terbaru: <code>${items[0].email}</code>\n\n` : '') +
+                        `🤖 Pembeli bisa langsung beli di Bot Buyer.\n💵 Terjual → reward worker web otomatis escrow.`,
+                        { parse_mode: 'HTML', disable_web_page_preview: true });
+                } catch (e3) {}
+                // dorong dump GitHub cepat supaya worker web langsung tahu
+                try { if (typeof globalThis.__GITHUBSYNC_PUSH === 'function') await Promise.resolve(globalThis.__GITHUBSYNC_PUSH('stok-dijual-web')); } catch (e4) {}
+            }
+        } catch (e) {
+            const msg = String((e && e.response && e.response.data && e.response.data.error) || (e && e.message) || e);
+            console.error(TAG, 'pullStokDijual gagal (dibiarkan, coba lagi):', msg);
+        } finally {
+            __pullBusy = false;
+        }
+    }
+
+    // Daftarkan ke cron tick per menit (shims/worker-entry.js runTick)
+    try { globalThis.__CF_TICK_FWEB = pullStokDijual; } catch (e) {}
+    // Cadangan utk mode panel/Node: interval sendiri
+    try { setInterval(() => { Promise.resolve(pullStokDijual()).catch(() => {}); }, 60 * 1000); } catch (e) {}
 };

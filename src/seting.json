@@ -34,6 +34,6 @@
   "GITHUB_DB_INTERVAL_MINUTES": 30,
   "GITHUB_DB_SKIP_TABLES": "web_sessions",
   "GITHUB_UPTIME_INTERVAL_MINUTES": 15,
-  "FREELANCE_WEB_URL": "https://freelancegmail.riswanxproject.workers.dev",
+  "FREELANCE_WEB_URL": "https://buatgmail.hasilkancuan.my.id",
   "FREELANCE_WEB_SECRET": "fg3fda78591748454252e217b4131cc5b2e26837ae"
 }

@@ -452,6 +452,10 @@ async function runTick(env, base) {
     // ⏱️ UPTIME (v9.82): checkpoint uptime per menit → DB + uptime.json ke
     //   GitHub tiap interval (req-owner: "tahan restart simpan di github")
     uptime: globalThis.__CF_TICK_UPTIME,
+    // 🛒 STOK-DIJUAL-WEB (freelanceweb): tarik akun "🔍 Sedang Dijual" dari
+    //   web worker freelancegmail → DB bot (dijual otomatis di bot-buyer)
+    //   + revoke akun yang dibatalkan di web (internal throttle 1x/menit)
+    fweb: globalThis.__CF_TICK_FWEB,
   };
   await Promise.all(Object.entries(ticks).map(([name, fn]) => (async () => {
     if (typeof fn !== 'function') return;
