@@ -420,17 +420,137 @@ module.exports = function initFreelanceWebModule(CTX) {
         }
     }
 
+    // ==========================================================
+    // 💸 WITHDRAW WEB OTOMATIS (OkeConnect) — sama seperti bot Gmail
+    // ----------------------------------------------------------
+    // Alur: web user ajukan WD → worker tandai 'auto_queued' → bot menarik
+    // via bridge {action:'wd.auto'} → transfer DANA via OkeConnect H2H
+    // (transport relay-aware, persis helper gmail.js) → hasil dilaporkan
+    // ke worker via {action:'wd.auto.result'} → web update status + refund
+    // otomatis bila gagal. Tombol admin ✅/❌ di notifikasi tetap jadi cadangan.
+    // ==========================================================
+    let __okecMod = null;
+    function okeConnect() {
+        if (__okecMod) return __okecMod;
+        try { __okecMod = require('../okeconnect'); } catch (e) { __okecMod = null; }
+        if (!__okecMod || typeof __okecMod.transferDana !== 'function') {
+            // fallback — replika persis helper gmail.js (relay-aware via shim https)
+            const HTTPS = CTX.https;
+            const H2H = String(CTX.OKEC_H2H_URL || '');
+            const MID = CTX.OKEC_MEMBER_ID, PIN = CTX.OKEC_PIN, PASS = CTX.OKEC_PASSWORD;
+            __okecMod = {
+                async transferDana(number, amount, refId) {
+                    try {
+                        if (!MID || !PIN || !PASS) return { success: false, message: 'OkeConnect belum dikonfigurasi', raw: '', trxId: '' };
+                        const base = String(H2H || 'https://h2h.okeconnect.com/trx').replace(/\/+$/, '');
+                        const ref = String(refId || '').replace(/\D/g, '') || String(Date.now());
+                        const amountNum = Math.floor(Number(amount) || 0);
+                        let url;
+                        if (amountNum >= 10000) {
+                            // Open denom resmi (docs): product=BBSDN&dest=..&qty=<nominal>
+                            url = `${base}?product=BBSDN&dest=${encodeURIComponent(number)}&qty=${amountNum}&refID=${encodeURIComponent(ref)}&memberID=${encodeURIComponent(MID)}&pin=${encodeURIComponent(PIN)}&password=${encodeURIComponent(PASS)}`;
+                        } else {
+                            const produk = 'D' + (amountNum / 1000);
+                            url = `${base}?product=${encodeURIComponent(produk)}&dest=${encodeURIComponent(number)}&refID=${encodeURIComponent(ref)}&memberID=${encodeURIComponent(MID)}&pin=${encodeURIComponent(PIN)}&password=${encodeURIComponent(PASS)}`;
+                        }
+                        const raw = await new Promise((resolve, reject) => {
+                            try {
+                                const u = new URL(url);
+                                const req = HTTPS.request({
+                                    hostname: u.hostname, port: u.port || 443,
+                                    path: u.pathname + u.search, method: 'GET', timeout: 60000,
+                                    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept': 'text/plain' },
+                                }, (r2) => {
+                                    let d2 = '';
+                                    r2.on('data', (c) => { d2 += c; });
+                                    r2.on('end', () => resolve(d2));
+                                });
+                                req.on('error', reject);
+                                req.on('timeout', () => { try { req.destroy(); } catch (e2) {} reject(new Error('timeout 60000ms (H2H)')); });
+                                req.end();
+                            } catch (e) { reject(e); }
+                        });
+                        const upper = String(raw).toUpperCase();
+                        const fail = /\bGAGAL\b|\bFAILED\b/.test(upper);
+                        const ok = !fail && (/\bSUKSES\b/.test(upper) || /\bSUCCESS\b/.test(upper) || /\bBERHASIL\b/.test(upper) || /AKAN\s+DIPROSES/.test(upper));
+                        const trxId = (String(raw).match(/T#(\w+)/i) || [])[1] || (String(raw).match(/SN(?:\/Ref)?[\s:=\/]*([A-Z0-9\-\.]{4,})/i) || [])[1] || ref;
+                        return { success: ok, message: raw, raw, trxId, status: ok ? ((/AKAN\s+DIPROSES/.test(upper) && !/\bSUKSES\b/.test(upper)) ? 'PENDING' : 'SUCCESS') : 'FAILED' };
+                    } catch (e) { return { success: false, message: e.message, raw: '', trxId: '' }; }
+                },
+            };
+        }
+        return __okecMod;
+    }
+
+    async function processWdAuto(item) {
+        const wdId = item.id, amount = Number(item.amount) || 0, paymentRaw = String(item.payment || '');
+        try {
+            const nomorMatch = paymentRaw.match(/(\+?62|0)8\d{6,13}/);
+            if (!nomorMatch) {
+                await bridge('wd.auto.result', { id: wdId, ok: false, reason: 'Nomor DANA tujuan tidak valid' });
+                try { await bot.telegram.sendMessage(ADMIN_ID,
+                    `${SEP}\n❌ <b>WD WEB #${wdId} DITOLAK OTOMATIS</b>\n\n👤 ${item.user_name}\n💵 ${amount}\n💳 ${paymentRaw}\n📝 Nomor DANA tidak valid — saldo user dikembalikan otomatis.`,
+                    { parse_mode: 'HTML', disable_web_page_preview: true }); } catch (e) {}
+                return;
+            }
+            const refId = `WDW${wdId}_${Date.now()}`;
+            try { await bot.telegram.sendMessage(ADMIN_ID,
+                `${SEP}\n⏳ <b>MEMPROSES WD WEB #${wdId} (OTOMATIS)</b>\n\n👤 ${item.user_name}\n💰 Total: ${amount}\n💳 Tujuan: ${paymentRaw}\n\n📡 Memanggil OKEConnect API…`,
+                { parse_mode: 'HTML', disable_web_page_preview: true }); } catch (e) {}
+            const response = await okeConnect().transferDana(nomorMatch[0], amount, refId);
+            let reported = false;
+            try {
+                await bridge('wd.auto.result', { id: wdId, ok: !!response.success, raw: String(response.raw || '').slice(0, 200), trxId: response.trxId || '', refId, reason: response.success ? '' : String(response.message || 'Transfer otomatis gagal').slice(0, 140) });
+                reported = true;
+            } catch (eR) {
+                console.error(TAG, `laporan hasil WD #${wdId} gagal dikirim ke web:`, (eR && eR.message) || eR);
+            }
+            if (response.success) {
+                try { await bot.telegram.sendMessage(ADMIN_ID,
+                    `${SEP}\n✅ <b>WD WEB #${wdId} DIBAYAR OTOMATIS</b>\n\n👤 ${item.user_name}\n💰 ${amount} → ${paymentRaw}\n📝 TrxID: ${response.trxId || '-'}${reported ? '' : '\n⚠️ Web gagal diupdate — proses manual lewat tombol ✅/❌ bila perlu'}`,
+                    { parse_mode: 'HTML', disable_web_page_preview: true }); } catch (e) {}
+            } else {
+                try { await bot.telegram.sendMessage(ADMIN_ID,
+                    `${SEP}\n❌ <b>WD WEB #${wdId} GAGAL OTOMATIS</b>\n\n👤 ${item.user_name}\n💰 ${amount} → ${paymentRaw}\n📝 Saldo user direfund otomatis.\n📝 Raw: ${String(response.message || '').slice(0, 120)}`,
+                    { parse_mode: 'HTML', disable_web_page_preview: true }); } catch (e) {}
+            }
+        } catch (e) {
+            try { await bridge('wd.auto.result', { id: wdId, ok: false, reason: 'Error: ' + String(e && e.message || e).slice(0, 120) }); } catch (e2) {}
+        }
+    }
+
+    async function pullWdAuto() {
+        try {
+            const d = await bridge('wd.auto');
+            const items = d.items || [];
+            if (!items.length) return;
+            fwebMark({ last_wd: items.length, wd_total: ((globalThis.__FWEB_STATE || {}).wd_total || 0) + items.length });
+            for (const it of items) {
+                await processWdAuto(it);
+            }
+        } catch (e) {
+            const msg = String((e && e.response && e.response.data && e.response.data.error) || (e && e.message) || e);
+            fwebMark({ wd_error: new Date().toISOString() + ' | ' + msg.slice(0, 200) });
+        }
+    }
+
     // Daftarkan ke cron tick per menit (shims/worker-entry.js runTick) —
     // dibungkus Promise.race 20 dtk: puller TIDAK PERNAH boleh menggantung
     // rantai tick cron (pelajaran: tick beku total saat bridge menggantung).
     try {
         globalThis.__CF_TICK_FWEB = function () {
             return Promise.race([
-                Promise.resolve(pullStokDijual()),
+                Promise.all([
+                    Promise.resolve(pullStokDijual()).catch(() => {}),
+                    Promise.resolve(pullWdAuto()).catch(() => {}),
+                ]),
                 new Promise((res) => setTimeout(() => res({ timeout: 20 }), 20 * 1000)),
             ]);
         };
     } catch (e) {}
     // Cadangan utk mode panel/Node: interval sendiri
-    try { setInterval(() => { Promise.resolve(pullStokDijual()).catch(() => {}); }, 60 * 1000); } catch (e) {}
+    try { setInterval(() => {
+        Promise.resolve(pullStokDijual()).catch(() => {});
+        Promise.resolve(pullWdAuto()).catch(() => {});
+    }, 60 * 1000); } catch (e) {}
 };

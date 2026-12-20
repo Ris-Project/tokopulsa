@@ -119,6 +119,9 @@ function adminPanelMainKb() {
         [{ text: '🖼️ Manajemen Banner', callback_data: 'ap:banner', style: 'primary' }, { text: '👥 Manajemen Referral', callback_data: 'ap:referral', style: 'primary' }],
         [{ text: '🖥️ Set Exp VPS', callback_data: 'ap:vps', style: 'primary' }, { text: '📡 OKEConnect API', callback_data: 'ap:okec', style: 'primary' }],
         [{ text: '🕌 Adzan Otomatis', callback_data: 'ap:adzan', style: 'primary' }, { text: '📊 Statistik', callback_data: 'ap:stat', style: 'primary' }], // [v7.1] '📊 Statistik & Backup' -> '📊 Statistik' (backup dihapus, pindah ke ADMIN BOT UTAMA)
+        // 🟩 [REQ-OWNER] Panel Web Freelance kini lewat TOMBOL (bukan command
+        //    /webpanel) — callback 'fgw:menu' ditangani modules/freelanceweb.js
+        [{ text: '🌐 Panel Web Freelance', callback_data: 'fgw:menu', style: 'primary' }],
         // ── SUCCESS: manajemen uang & saldo ──
         [{ text: '💰 Manajemen Saldo User', callback_data: 'ap:saldo', style: 'success' }, { text: '🌐 Setoran Web & Bot', callback_data: 'ap:setoran', style: 'success' }],
         [{ text: '⚙️ Reward & Withdrawal', callback_data: 'ap:reward', style: 'success' }, { text: '💸 Manajemen Withdrawal', callback_data: 'ap:wd', style: 'success' }],
