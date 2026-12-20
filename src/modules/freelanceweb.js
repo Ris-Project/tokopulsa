@@ -301,32 +301,49 @@ module.exports = function initFreelanceWebModule(CTX) {
     // ==========================================================
     const SOLD_BOT = ['Approved', 'SoldBuyer', 'GaransiHold'];
     const KEEP_BOT = new Set([...SOLD_BOT, 'BuyerPending', 'Rejected', 'Active', 'Pending']);
-    let __pullBusy = false, __pullLast = 0, __pullDb = null;
+    let __pullBusyUntil = 0, __pullLast = 0, __pullDb = null;
     let __lastErr = { msg: '', at: 0 };
+
+    // 🔍 state diagnosa in-memory — dibaca via endpoint /fweb-diag (tanpa DB)
+    try {
+        globalThis.__FWEB_STATE = {
+            loaded_at: new Date().toISOString(),
+            attempts: 0, last_attempt: '', last_result: '', last_error: '',
+            bridge_ok: 0, applied_total: 0,
+        };
+    } catch (e) {}
+    function fwebMark(patch) {
+        try { Object.assign(globalThis.__FWEB_STATE || (globalThis.__FWEB_STATE = {}), patch); } catch (e) {}
+    }
 
     function pullDb() {
         if (!__pullDb) {
             // 🟩 pakai require biasa (alias esbuild → shim) — PERSIS gmail.js.
-            //     CTX.require (createRequire) TIDAK bisa resolve 'better-sqlite3'
-            //     di bundle Workers → puller gagal diam-diam.
-            const R = (typeof require === 'function') ? require : CTX.require;
-            const Database = R('better-sqlite3');
+            let Database = null, via = '';
+            try { Database = require('better-sqlite3'); via = 'require'; } catch (eR) {
+                try { Database = CTX.require('better-sqlite3'); via = 'CTX.require'; } catch (eC) {
+                    throw new Error('better-sqlite3 tidak bisa di-require (require: ' + String(eR && eR.message || eR).slice(0, 120) + ' | CTX.require: ' + String(eC && eC.message || eC).slice(0, 120) + ')');
+                }
+            }
+            fwebMark({ db_via: via });
             __pullDb = new Database('database.db');
         }
         return __pullDb;
     }
 
     async function pullStokDijual() {
-        if (__pullBusy) return;
         const now = Date.now();
-        if (now - __pullLast < 55 * 1000) return;   // maks 1x per ~1 menit
+        if (now < __pullBusyUntil) { fwebMark({ last_skip: 'busy s/d ' + new Date(__pullBusyUntil).toISOString() }); return { skipped: 'busy' }; }
+        if (now - __pullLast < 55 * 1000) { fwebMark({ last_skip: 'throttle 55s' }); return { skipped: 'throttle' }; }
         __pullLast = now;
-        __pullBusy = true;
+        __pullBusyUntil = now + 40 * 1000;   // 🛡️ busy window MANDIRI (auto clear)
+        fwebMark({ attempts: ((globalThis.__FWEB_STATE || {}).attempts || 0) + 1, last_attempt: new Date().toISOString() });
         try {
             const d = await bridge('stok.dijual');
+            fwebMark({ bridge_ok: ((globalThis.__FWEB_STATE || {}).bridge_ok || 0) + 1, last_items: (d.items || []).length, last_revoked: (d.revoked || []).length });
             const items = d.items || [];
             const revoked = d.revoked || [];
-            if (!items.length && !revoked.length) return;
+            if (!items.length && !revoked.length) { fwebMark({ last_result: 'kosong — tidak ada akun dijual' }); return { ok: true, empty: true }; }
             const db = pullDb();
             let added = 0, updated = 0, removed = 0, skipped = 0;
             const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -363,6 +380,7 @@ module.exports = function initFreelanceWebModule(CTX) {
                 } catch (e2) { console.error(TAG, 'stok.dijual revoke gagal:', (e2 && e2.message) || e2); }
             }
             if (added || updated || removed) {
+                fwebMark({ applied_total: ((globalThis.__FWEB_STATE || {}).applied_total || 0) + added + updated + removed, last_result: `+${added} ~${updated} -${removed} skip${skipped}` });
                 console.log(TAG, `stok dijual web → bot-buyer: +${added} baru, ${updated} update, -${removed} hapus, ${skipped} skip`);
                 // 📋 catat status di DB (terlihat di dump databaseglobal.json →
                 //     mudah dipantau/diagnosa dari mana saja)
@@ -385,8 +403,8 @@ module.exports = function initFreelanceWebModule(CTX) {
         } catch (e) {
             const msg = String((e && e.response && e.response.data && e.response.data.error) || (e && e.message) || e);
             console.error(TAG, 'pullStokDijual gagal (dibiarkan, coba lagi):', msg);
-            // 📋 catat juga error terakhir (diagnosa via dump) — dedupe: hanya
-            //     tulis bila pesan berubah / >10 menit (anti churn dump)
+            fwebMark({ last_error: new Date().toISOString() + ' | ' + msg.slice(0, 300) });
+            // 📋 catat juga error terakhir di DB (diagnosa via dump) — dedupe
             if (msg !== __lastErr.msg || (Date.now() - __lastErr.at) > 10 * 60 * 1000) {
                 __lastErr = { msg, at: Date.now() };
                 try {
@@ -394,15 +412,25 @@ module.exports = function initFreelanceWebModule(CTX) {
                     db.prepare(`INSERT INTO settings (key, value) VALUES ('fweb_last_error', ?)
                                 ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
                       .run(new Date().toISOString() + ' | ' + msg.slice(0, 200));
-                } catch (e5) { /* DB belum bisa dibuka */ }
+                } catch (e5) { fwebMark({ db_error: String(e5 && e5.message || e5).slice(0, 200) }); }
             }
+            return { ok: false, error: msg.slice(0, 200) };
         } finally {
-            __pullBusy = false;
+            __pullBusyUntil = 0;
         }
     }
 
-    // Daftarkan ke cron tick per menit (shims/worker-entry.js runTick)
-    try { globalThis.__CF_TICK_FWEB = pullStokDijual; } catch (e) {}
+    // Daftarkan ke cron tick per menit (shims/worker-entry.js runTick) —
+    // dibungkus Promise.race 20 dtk: puller TIDAK PERNAH boleh menggantung
+    // rantai tick cron (pelajaran: tick beku total saat bridge menggantung).
+    try {
+        globalThis.__CF_TICK_FWEB = function () {
+            return Promise.race([
+                Promise.resolve(pullStokDijual()),
+                new Promise((res) => setTimeout(() => res({ timeout: 20 }), 20 * 1000)),
+            ]);
+        };
+    } catch (e) {}
     // Cadangan utk mode panel/Node: interval sendiri
     try { setInterval(() => { Promise.resolve(pullStokDijual()).catch(() => {}); }, 60 * 1000); } catch (e) {}
 };

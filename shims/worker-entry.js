@@ -294,6 +294,33 @@ class BotDO {
         }
         return json(out);
       }
+      // 🛒 FWEB-DIAG: status sinkron "stok dijual web" (modules/freelanceweb.js)
+      //   GET  /fweb-diag?secret=<WEBHOOK_SECRET>          → state in-memory puller
+      //   GET  /fweb-diag?secret=...&run=1                 → paksa 1x pull SEKARANG
+      if (url.pathname === '/fweb-diag') {
+        const secret = this.env.WEBHOOK_SECRET || '';
+        if (secret && url.searchParams.get('secret') !== secret) {
+          return json({ ok: false, error: 'forbidden — tambahkan ?secret=<WEBHOOK_SECRET>' }, 403);
+        }
+        const out = { ok: true, route: '/fweb-diag (dalam DO)' };
+        out.tick_registered = typeof globalThis.__CF_TICK_FWEB === 'function';
+        out.state = globalThis.__FWEB_STATE || { loaded: false, note: 'modul freelanceweb belum termuat / belum di-boot' };
+        if (url.searchParams.get('run') === '1') {
+          if (typeof globalThis.__CF_TICK_FWEB !== 'function') {
+            out.run = { ok: false, error: 'globalThis.__CF_TICK_FWEB tidak ada — modul freelanceweb tidak termuat' };
+          } else {
+            try {
+              // race dgn batas 30 dtk — diag TIDAK boleh menggantung
+              out.run = await Promise.race([
+                Promise.resolve(globalThis.__CF_TICK_FWEB()),
+                new Promise((res) => setTimeout(() => res({ ok: false, timeout: 30 }), 30 * 1000)),
+              ]);
+              out.state = globalThis.__FWEB_STATE || out.state;
+            } catch (e) { out.run = { ok: false, error: String((e && e.message) || e) }; }
+          }
+        }
+        return json(out);
+      }
       // 🗄️ RESTORE-DB: POST /wk-dbrestore?secret=<WEBHOOK_SECRET>
       //   Body: JSON dump (format bot-gmail-buyer-databaseglobal: {tables:{nama:[rows]}}).
       //   Memulihkan isi dump ke DB DO: tabel yang sudah ada → INSERT OR REPLACE
@@ -660,6 +687,16 @@ async function handleRequest(request, env, ctx) {
       return json({ ok: false, error: 'forbidden — tambahkan ?secret=<WEBHOOK_SECRET>' }, 403);
     }
     const resp = await doFetchSafe(stub, 'https://do/wk-dbsync?' + url.searchParams.toString());
+    return json(await resp.json());
+  }
+
+  // 🛒 FWEB-DIAG: status sinkron "stok dijual web" (freelanceweb.js) + ?run=1 paksa pull
+  if (url.pathname === '/fweb-diag') {
+    const secret = env.WEBHOOK_SECRET || '';
+    if (secret && url.searchParams.get('secret') !== secret) {
+      return json({ ok: false, error: 'forbidden — tambahkan ?secret=<WEBHOOK_SECRET>' }, 403);
+    }
+    const resp = await doFetchSafe(stub, 'https://do/fweb-diag?' + url.searchParams.toString());
     return json(await resp.json());
   }
 
