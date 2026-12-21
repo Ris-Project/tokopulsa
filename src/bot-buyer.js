@@ -5173,7 +5173,7 @@ bot.action(/^grw_apr_(\d+)_(\d+)$/, async (ctx) => {
                 `📧 Akun: <code>${escapeHtml(em ? em.email : ('#' + hold.email_id))}</code>\n` +
                 `💰 Refund: <b>${formatRupiah(refundAmount)}</b> (harga 1 akun) -> saldo pembeli (otomatis)\n` +
                 `❌ Reward seller akun ini: <b>HANGUS</b> (tidak dibayar)\n` +
-                `🗑️ Gmail ini: <b>DIHAPUS</b> otomatis dari stok (tidak terjual)\n` +
+                `🗑️ Gmail ini: keluar dari stok (Rejected — tidak terjual)\n` +
                 `📅 Keputusan: ${escapeHtml(now.replace('T', ' ').substring(0, 19))} UTC\n\n` +
                 `📌 Akun lain dalam order #${purchase.id} TIDAK terpengaruh.\n` +
                 `📌 Bot utama otomatis menghanguskan reward & menghapus gmail ini dari stok.\n${SEPARATOR_BOLD}`,
@@ -5347,7 +5347,7 @@ bot.action(/^grw_apr_(\d+)$/, async (ctx) => {
                 `👤 Pembeli: <code>${purchase.buyer_id}</code>\n` +
                 `💰 Refund: <b>${formatRupiah(refundAmount)}</b> -> saldo pembeli (otomatis)\n` +
                 `❌ Reward seller: <b>HANGUS</b> (tidak dibayar)\n` +
-                `🗑️ Gmail terkait: <b>DIHAPUS</b> otomatis dari stok (tidak terjual)\n` +
+                `🗑️ Gmail terkait: keluar dari stok (Rejected — tidak terjual)\n` +
                 `📅 Keputusan: ${escapeHtml(now.replace('T', ' ').substring(0, 19))} UTC\n\n` +
                 `📌 Bot utama otomatis menghanguskan reward & menghapus gmail dari stok.\n` +
                 `📌 Pembeli bisa langsung beli lagi memakai saldo.\n${SEPARATOR_BOLD}`,

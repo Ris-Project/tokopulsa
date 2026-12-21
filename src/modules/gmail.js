@@ -469,7 +469,8 @@ db.exec(`
         task_status TEXT DEFAULT NULL,
         taken_at TEXT DEFAULT NULL,
         created_at TEXT,
-        pending_at TEXT
+        pending_at TEXT,
+        reject_reason TEXT DEFAULT ''
     );
     CREATE TABLE IF NOT EXISTS dana_numbers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -562,6 +563,10 @@ db.exec(`
 `);
 // Migrasi aman: kolom purchase_id di tabel emails (penanda gmail dibeli lewat purchase mana)
 try { db.prepare(`ALTER TABLE emails ADD COLUMN purchase_id INTEGER`).run(); } catch (e) {}
+// 🟩 [ALASAN TOLAK] (REQ-OWNER 2026-12-21) Alasan penolakan Gmail disimpan di
+//    DB → ikut dump databaseglobal.json → webgmail menampilkan "📝 Alasan:" di
+//    riwayat worker + notifikasi (7 alasan standar tombol Tolak Gmail).
+try { db.prepare(`ALTER TABLE emails ADD COLUMN reject_reason TEXT DEFAULT ''`).run(); } catch (e) {}
 // Migrasi aman: penanda pembeli klik Done (reward cair cepat)
 try { db.prepare(`ALTER TABLE reward_holds ADD COLUMN done_at TEXT`).run(); } catch (e) {}
 // 🛠️ [WD MANUAL] Metode penarikan: 'auto' (transfer OkeConnect) / 'manual' (dibayar admin)
@@ -4131,7 +4136,8 @@ bot.action(/^ap_rej_gmail:(\d+):(.+)$/, async (ctx) => {
             other: "Tidak mematuhi rules."
         };
         const reasonText = reasons[rule] || "Tidak mematuhi rules.";
-        db.prepare(`UPDATE emails SET task_status = 'Rejected' WHERE id = ?`).run(id);
+        // 🟩 [ALASAN TOLAK] simpan alasan ke DB → ikut dump → webgmail tampilkan
+        db.prepare(`UPDATE emails SET task_status = 'Rejected', reject_reason = ? WHERE id = ?`).run(reasonText, id);
         await ctx.answerCbQuery("✅ Ditolak");
         try { await sendToChat(emailData.used_by, `${SEP}\n❌ <b>TASK DITOLAK</b>\n\n🙏 Akun (${emailData.email}) ditolak.\n🚫 Alasan: ${reasonText}\n${SEP}`); } catch (e) {}
         await sendRejectedChannelNotif(emailData, reasonText); // ❌ [ADMIN AKSI v1] notip channel: akun ditolak + alasan
@@ -6416,15 +6422,22 @@ setInterval(async () => {
                 const emailData = __emailStmt2.get(hold.email_id);
                 db.prepare(`UPDATE reward_holds SET status = 'cancelled', resolved_at = ? WHERE id = ?`).run(new Date().toISOString(), hold.id);
                 if (emailData) {
-                    // 🗑️ [GARANSI v1.1] Hapus gmail dari stok: otomatis tidak terjual,
-                    // keluar dari semua statistik & stok, tidak bisa dibeli lagi.
-                    db.prepare(`DELETE FROM emails WHERE id = ?`).run(emailData.id);
+                    // 🟩 [ALASAN GARANSI] (2026-12-21) gmail TIDAK lagi DIHAPUS —
+                    //    ditandai 'Rejected' + alasan. Efek sama (keluar dari stok:
+                    //    buyer bot hanya mengambil 'Checking', tidak bisa dibeli
+                    //    lagi; statistik benar — masuk Rejected), TAPI datanya tetap
+                    //    ada → ikut dump databaseglobal.json → webgmail ikut
+                    //    menolak akun + menampilkan ALASAN ke worker, escrow web
+                    //    dibatalkan (dulu: web tidak pernah tahu, reward web malah
+                    //    cair padahal pembeli sudah direfund = bayar 2x).
+                    db.prepare(`UPDATE emails SET task_status = 'Rejected', reject_reason = ? WHERE id = ?`)
+                      .run('Klaim garansi pembeli DIKABULKAN — reward hangus & pembeli direfund.', emailData.id);
                 }
                 const workerId = hold.worker_id || (emailData ? emailData.used_by : null);
                 if (workerId) {
                     try {
                         await sendToChat(workerId,
-                            `${SEP}\n❌ <b>REWARD BATAL (GARANSI DIKABULKAN)</b>\n\n📧 Email: <code>${escapeHtml(emailData ? emailData.email : ('#' + hold.email_id))}</code>\n🛡️ Klaim garansi pembeli <b>DIKABULKAN ADMIN</b> (akun bermasalah).\n💰 Reward <b>${formatRupiah((hold.amount && hold.amount > 0) ? hold.amount : REGISTER_REWARD)}</b> TIDAK dikirim.\n🗑️ Akun gmail sudah <b>DIHAPUS</b> dari stok toko (tidak dijual lagi).\n\n📌 Pastikan akun yang disetor sesuai rules:\n├ Tanpa nomor/email pemulihan\n├ Password & tahun lahir sesuai data\n└ Jangan ganti password setelah setor.\n${SEP}`,
+                            `${SEP}\n❌ <b>REWARD BATAL (GARANSI DIKABULKAN)</b>\n\n📧 Email: <code>${escapeHtml(emailData ? emailData.email : ('#' + hold.email_id))}</code>\n🛡️ Klaim garansi pembeli <b>DIKABULKAN ADMIN</b> (akun bermasalah).\n💰 Reward <b>${formatRupiah((hold.amount && hold.amount > 0) ? hold.amount : REGISTER_REWARD)}</b> TIDAK dikirim.\n🗑️ Akun gmail keluar dari stok toko (ditandai Rejected — tidak dijual lagi).\n\n📌 Pastikan akun yang disetor sesuai rules:\n├ Tanpa nomor/email pemulihan\n├ Password & tahun lahir sesuai data\n└ Jangan ganti password setelah setor.\n${SEP}`,
                             null, 'withdraw'
                         );
                     } catch (e) {}
