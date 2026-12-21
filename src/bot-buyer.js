@@ -3740,10 +3740,10 @@ function buildAccountCardText(purchase, email, idx, total) {
     text += `🎂 Tahun Lahir: <code>${escapeHtml(email.birth_year)}</code>\n\n`;
     text += `${SEPARATOR_BOLD}\n🛡️ <b>GARANSI ${getGaransiMinutes()} MENIT — KHUSUS AKUN #${idx} INI!</b>\n${SEPARATOR_BOLD}\n\n`;
     text += `⏳ Segera cek akun <b>ini saja</b> sekarang.\n\n`;
-    text += `⚠️ <b>Akun ini ada masalah?</b> (tidak bisa login, password salah, akun diambil kembali, dll)\n└ Klik <b>"🛡️ Minta Garansi"</b> di bawah lalu kirim bukti\n└ Klaim hanya untuk akun #${idx} ini — akun lain tidak terpengaruh\n\n`;
+    text += `⚠️ <b>Akun ini ada masalah?</b> (tidak bisa login, password salah, akun diambil kembali, dll)\n└ Klik <b>"🛡️ Minta Garansi"</b> di bawah lalu kirim alasan\n└ Klaim hanya untuk akun #${idx} ini — akun lain tidak terpengaruh\n\n`;
     text += `✅ <b>Akun ini aman?</b>\n└ Klik <b>"✅ Done"</b> untuk konfirmasi akun #${idx} ini saja\n\n`;
     text += `⏰ Tanpa aksi, garansi akun ini otomatis berakhir dalam <b>${getGaransiMinutes()} menit</b>.\n`;
-    if (refundInfo > 0) text += `💸 Jika klaim akun ini dikabulkan admin, refund <b>${formatRupiah(refundInfo)}</b> (harga 1 akun).\n`;
+    if (refundInfo > 0) text += `💸 Klaim dikabulkan <b>OTOMATIS</b> — refund <b>${formatRupiah(refundInfo)}</b> (harga 1 akun) langsung masuk saldo, tanpa nunggu admin.\n`;
     text += SEPARATOR_BOLD;
     return text;
 }
@@ -4955,6 +4955,7 @@ bot.action(/^grw_claim_(\d+)$/, async (ctx) => {
             `├ Akun diambil kembali oleh penjual\n` +
             `└ Akun diminta verifikasi aneh, dll.\n\n` +
             `📸 Kamu juga bisa kirim <b>foto/screenshot bukti</b> (boleh dengan caption).\n\n` +
+            `⚡ <b>Refund OTOMATIS</b> — begitu klaim terkirim, uang langsung kembali ke saldo kamu (tanpa nunggu admin).\n\n` +
             `⏰ Klaim hanya berlaku selama masa garansi <b>${getGaransiMinutes()} menit</b>.\n` +
             `❌ Klik tombol <b>"❌ Batal"</b> di bawah untuk membatalkan.\n${SEPARATOR_BOLD}`,
             {
@@ -5044,6 +5045,7 @@ bot.action(/^grw_claim_(\d+)_(\d+)$/, async (ctx) => {
             `├ Akun diambil kembali oleh penjual\n` +
             `└ Akun diminta verifikasi aneh, dll.\n\n` +
             `📸 Kamu juga bisa kirim <b>foto/screenshot bukti</b> (boleh dengan caption).\n\n` +
+            `⚡ <b>Refund OTOMATIS</b> — begitu klaim terkirim, uang langsung kembali ke saldo kamu (tanpa nunggu admin).\n\n` +
             `⏰ Klaim hanya berlaku selama masa garansi <b>${getGaransiMinutes()} menit</b>.\n` +
             `❌ Klik tombol <b>"❌ Batal"</b> di bawah untuk membatalkan.\n${SEPARATOR_BOLD}`,
             {
@@ -5080,53 +5082,67 @@ async function submitGaransiHoldClaim(ctx, holdId, proof) {
         }
 
         const now = new Date().toISOString();
-        const upd = db.prepare(`UPDATE reward_holds SET status = 'claimed', claim_text = ?, claim_at = ? WHERE id = ? AND status = 'holding'`);
-        upd.run(proof.text || '(tanpa deskripsi teks)', now, holdId);
+        // 🟩 [AUTO-REFUND] (REQ-OWNER 2026-12-21): "otomatis refund akun ini
+        //    tanpa harus admin manual klik — semuanya otomatis tanpa manual".
+        //    Klaim pembeli LANGSUNG DIKABULKAN otomatis, tanpa tombol admin:
+        //      1) hold -> 'cancel_requested' → bot utama otomatis menghanguskan
+        //         reward seller + menandai gmail Rejected (alasan = keluhan)
+        //         + notif worker; webgmail ikut "Tidak Terjual + Alasan".
+        //      2) Refund harga 1 akun LANGSUNG masuk saldo pembeli di sini.
+        //      3) Admin & pembeli tetap dinotifikasi (kartu FYI tanpa tombol).
+        //    Bukti/keluhan TETAP diminta → dipakai sebagai ALASAN yang tampil.
+        const claimText = proof.text || '(tanpa deskripsi teks)';
+        const upd = db.prepare(`UPDATE reward_holds SET status = 'cancel_requested', claim_text = ?, claim_at = ?, resolved_at = ? WHERE id = ? AND status = 'holding'`);
+        upd.run(claimText, now, now, holdId);
         if (upd.changes === 0) {
             return ctx.reply('⏰ Masa garansi akun ini sudah berakhir, klaim tidak bisa diproses.', { parse_mode: 'HTML' }).catch(() => {});
         }
 
         const em = getHoldEmail(hold);
 
-        // Kirim foto bukti dulu (jika ada), lalu kartu klaim ke ADMIN
+        // 💸 AUTO-REFUND langsung — tanpa nunggu admin
+        const refundAmount = getPerAccountRefund(purchase);
+        if (refundAmount > 0) {
+            try { db.prepare(`INSERT OR IGNORE INTO bot_users (user_id, first_name, saldo) VALUES (?, 'Buyer', 0)`).run(purchase.buyer_id); } catch (e) {}
+            addUserSaldo(purchase.buyer_id, refundAmount);
+        }
+
+        // Kirim foto bukti (jika ada) + kartu INFO ke ADMIN — TANPA tombol
+        // (keputusan sudah otomatis, admin hanya menerima pemberitahuan)
         if (proof.fileId) {
             await bot.telegram.sendPhoto(ADMIN_ID, proof.fileId, { caption: `📎 Foto bukti klaim garansi 1 akun (hold #${holdId}, order #${purchase.id})` }).catch(() => {});
         }
 
         let buyerName = 'User';
         try { const c = await bot.telegram.getChat(userId); buyerName = c.first_name || c.username || 'User'; } catch (e) {}
-        const refundAmount = getPerAccountRefund(purchase);
 
         const card =
-            `${SEPARATOR_BOLD}\n🛡️ <b>KLAIM GARANSI 1 AKUN MASUK!</b> #${purchase.id}\n${SEPARATOR_BOLD}\n\n` +
+            `${SEPARATOR_BOLD}\n🛡️ <b>KLAIM GARANSI 1 AKUN — AUTO-REFUND OTOMATIS 💸</b> #${purchase.id}\n${SEPARATOR_BOLD}\n\n` +
             `🆔 <b>Order:</b> #${purchase.id} (klaim per akun)\n` +
             `👤 <b>Pembeli:</b> ${escapeHtml(buyerName)} (<code>${userId}</code>)\n` +
-            `📦 <b>Qty order:</b> ${purchase.quantity || 1} akun | 💰 <b>Total order:</b> ${formatRupiah(purchase.amount)}\n` +
-            `💳 <b>Method:</b> ${escapeHtml(purchase.payment_method || 'qris')}\n` +
-            `📅 <b>Dibayar:</b> ${escapeHtml(purchase.paid_at || '-')}\n\n` +
-            `📧 <b>Akun yang diklaim (HANYA ini):</b>\n├ 📧 <code>${escapeHtml(em ? em.email : ('#' + hold.email_id))}</code>\n└ 🔑 <code>${escapeHtml(em ? em.password : '-')}</code>\n\n` +
-            `📝 <b>Bukti / Keluhan Pembeli:</b>\n"${escapeHtml(proof.text || '-')}"\n\n` +
+            `📧 <b>Akun yang diklaim:</b>\n├ 📧 <code>${escapeHtml(em ? em.email : ('#' + hold.email_id))}</code>\n└ 🔑 <code>${escapeHtml(em ? em.password : '-')}</code>\n\n` +
+            `📝 <b>Keluhan Pembeli:</b>\n"${escapeHtml(claimText)}"\n\n` +
+            `💸 <b>Refund ${formatRupiah(refundAmount)}</b> LANGSUNG masuk saldo pembeli (otomatis)\n` +
+            `❌ Reward seller akun ini otomatis <b>HANGUS</b> + gmail ditolak (tidak terjual)\n` +
             `⏳ <b>Klaim masuk:</b> ${escapeHtml(now.replace('T', ' ').substring(0, 19))} UTC\n\n` +
-            `⚖️ <b>PUTUSKAN — hanya untuk akun ini:</b>\n` +
-            `💸 <b>Refund Pembeli</b> = klaim dikabulkan -> reward seller akun ini HANGUS +\n` +
-            `└ gmail ini DIHAPUS dari stok + refund <b>${formatRupiah(refundAmount)}</b> (harga 1 akun) jadi saldo pembeli\n` +
-            `✅ <b>Reward Cair</b> = klaim ditolak (akun sesuai) -> reward seller akun ini cair normal\n${SEPARATOR_BOLD}`;
-        const adminKb = Markup.inlineKeyboard([
-            [Markup.button.callback('💸 Refund Akun Ini', `grw_apr_${purchase.id}_${holdId}`), Markup.button.callback('✅ Reward Cair', `grw_rej_${purchase.id}_${holdId}`)]
-        ]);
-        await bot.telegram.sendMessage(ADMIN_ID, card, { parse_mode: 'HTML', ...adminKb }).catch(() => {});
+            `📌 Tanpa klik admin — klaim dikabulkan OTOMATIS (permintaan owner).\n` +
+            `📌 Akun lain dalam order #${purchase.id} TIDAK terpengaruh.\n${SEPARATOR_BOLD}`;
+        await bot.telegram.sendMessage(ADMIN_ID, card, { parse_mode: 'HTML' }).catch(() => {});
 
         await ctx.reply(
-            `${SEPARATOR_BOLD}\n✅ <b>KLAIM GARANSI TERKIRIM!</b>\n${SEPARATOR_BOLD}\n\n` +
+            `${SEPARATOR_BOLD}\n✅ <b>REFUND OTOMATIS DIPROSES!</b>\n${SEPARATOR_BOLD}\n\n` +
             `🛡️ Akun: <code>${escapeHtml(em ? em.email : ('#' + hold.email_id))}</code> (Order #${purchase.id})\n` +
-            `📨 Klaim & bukti sudah diteruskan ke admin.\n\n` +
-            `⏳ Reward seller akun ini tetap <b>DITAHAN</b> sampai admin memutuskan.\n` +
-            `📌 Akun lain di order yang sama <b>tidak terpengaruh</b>.\n` +
-            `📢 Hasil keputusan akan diberitahu di chat ini.\n${SEPARATOR_BOLD}`,
+            `💸 Refund <b>${formatRupiah(refundAmount)}</b> LANGSUNG masuk saldo kamu.\n` +
+            `💎 Saldo bisa langsung dipakai beli akun lagi.\n` +
+            `📌 Akun lain di order yang sama <b>tidak terpengaruh</b>.\n${SEPARATOR_BOLD}`,
             { parse_mode: 'HTML' }
         ).catch(() => {});
-        await __editGaransiReceipt(hold, 'claimed');
-        console.log(`🛡️ [GARANSI v2] Klaim per-akun hold #${holdId} order #${purchase.id} dari buyer ${userId} -> menunggu admin.`);
+        // 📢 [NOTIF REFUND] notif refund ke pembeli (dedup anti dobel dgn struk)
+        await notifyRefundToUser(purchase, refundAmount,
+            { perAccount: true, email: em ? em.email : null, dedupKey: `h${holdId}` });
+        await __editGaransiReceipt(hold, 'cancelled', formatRupiah(refundAmount));
+        try { globalThis.__REWARD_DUMP_CEPAT && globalThis.__REWARD_DUMP_CEPAT('auto-refund garansi 1 akun (buyer bot)'); } catch (eDump) {}
+        console.log(`🛡️ [GARANSI v2 AUTO] Klaim per-akun hold #${holdId} order #${purchase.id} dari buyer ${userId} -> AUTO-REFUND ${refundAmount} (tanpa admin).`);
     } catch (e) {
         console.error('🛡️ [GARANSI v2] submitGaransiHoldClaim error:', e.message);
         ctx.reply('⚠️ Gagal mengirim klaim. Coba lagi.', { parse_mode: 'HTML' }).catch(() => {});
@@ -5265,10 +5281,20 @@ async function submitGaransiClaim(ctx, purchaseId, proof) {
             return ctx.reply(msg, { parse_mode: 'HTML' }).catch(() => {});
         }
         const now = new Date().toISOString();
-        const upd = db.prepare(`UPDATE reward_holds SET status = 'claimed', claim_text = ?, claim_at = ? WHERE purchase_id = ? AND status = 'holding'`);
-        upd.run(proof.text || '(tanpa deskripsi teks)', now, purchaseId);
+        // 🟩 [AUTO-REFUND] (REQ-OWNER 2026-12-21): klaim order-level juga
+        //    LANGSUNG DIKABULKAN otomatis — refund penuh tanpa klik admin.
+        const claimText = proof.text || '(tanpa deskripsi teks)';
+        const upd = db.prepare(`UPDATE reward_holds SET status = 'cancel_requested', claim_text = ?, claim_at = ?, resolved_at = ? WHERE purchase_id = ? AND status = 'holding'`);
+        upd.run(claimText, now, now, purchaseId);
 
-        // Kirim foto bukti dulu (jika ada), lalu kartu klaim ke ADMIN
+        // 💸 AUTO-REFUND penuh harga order ke saldo pembeli (langsung otomatis)
+        const refundAmount = Number(purchase.amount) || 0;
+        if (refundAmount > 0) {
+            try { db.prepare(`INSERT OR IGNORE INTO bot_users (user_id, first_name, saldo) VALUES (?, 'Buyer', 0)`).run(purchase.buyer_id); } catch (e) {}
+            addUserSaldo(purchase.buyer_id, refundAmount);
+        }
+
+        // Kirim foto bukti (jika ada) + kartu INFO ke ADMIN — TANPA tombol
         if (proof.fileId) {
             await bot.telegram.sendPhoto(ADMIN_ID, proof.fileId, { caption: `📎 Foto bukti klaim garansi purchase #${purchaseId}` }).catch(() => {});
         }
@@ -5282,33 +5308,30 @@ async function submitGaransiClaim(ctx, purchaseId, proof) {
         try { const c = await bot.telegram.getChat(userId); buyerName = c.first_name || c.username || 'User'; } catch (e) {}
 
         const card =
-            `${SEPARATOR_BOLD}\n🛡️ <b>KLAIM GARANSI MASUK!</b> #${purchaseId}\n${SEPARATOR_BOLD}\n\n` +
+            `${SEPARATOR_BOLD}\n🛡️ <b>KLAIM GARANSI — AUTO-REFUND OTOMATIS 💸</b> #${purchaseId}\n${SEPARATOR_BOLD}\n\n` +
             `🆔 <b>Purchase:</b> #${purchase.id}\n` +
             `👤 <b>Pembeli:</b> ${escapeHtml(buyerName)} (<code>${userId}</code>)\n` +
-            `📦 <b>Qty:</b> ${purchase.quantity || 1} akun | 💰 <b>Total:</b> ${formatRupiah(purchase.amount)}\n` +
-            `💳 <b>Method:</b> ${escapeHtml(purchase.payment_method || 'qris')}\n` +
-            `📅 <b>Dibayar:</b> ${escapeHtml(purchase.paid_at || '-')}\n\n` +
-            `📧 <b>Akun dibeli:</b>\n${accList || '└ -\n'}\n` +
-            `📝 <b>Bukti / Keluhan Pembeli:</b>\n"${escapeHtml(proof.text || '-')}"\n\n` +
+            `📦 <b>Qty:</b> ${purchase.quantity || 1} akun | 💰 <b>Total:</b> ${formatRupiah(purchase.amount)}\n\n` +
+            `📧 <b>Akun dibeli:</b>\n${accList || '└ -\n'}` +
+            `📝 <b>Keluhan Pembeli:</b>\n"${escapeHtml(claimText)}"\n\n` +
+            `💸 <b>Refund ${formatRupiah(refundAmount)}</b> LANGSUNG masuk saldo pembeli (otomatis)\n` +
+            `❌ Reward seller otomatis <b>HANGUS</b> + gmail ditolak (tidak terjual)\n` +
             `⏳ <b>Klaim masuk:</b> ${escapeHtml(now.replace('T', ' ').substring(0, 19))} UTC\n\n` +
-            `⚖️ <b>PUTUSKAN — klik tombol sesuai hasilnya:</b>\n` +
-            `💸 <b>Refund Pembeli</b> = klaim dikabulkan -> reward seller HANGUS +\n` +
-            `└ gmail DIHAPUS dari stok + refund ${formatRupiah(purchase.amount)} jadi saldo pembeli\n` +
-            `✅ <b>Reward Cair</b> = klaim ditolak (akun sesuai) -> reward seller cair normal\n${SEPARATOR_BOLD}`;
-        const adminKb = Markup.inlineKeyboard([
-            [Markup.button.callback('💸 Refund Pembeli', `grw_apr_${purchaseId}`), Markup.button.callback('✅ Reward Cair', `grw_rej_${purchaseId}`)]
-        ]);
-        await bot.telegram.sendMessage(ADMIN_ID, card, { parse_mode: 'HTML', ...adminKb }).catch(() => {});
+            `📌 Tanpa klik admin — klaim dikabulkan OTOMATIS (permintaan owner).\n${SEPARATOR_BOLD}`;
+        await bot.telegram.sendMessage(ADMIN_ID, card, { parse_mode: 'HTML' }).catch(() => {});
 
         await ctx.reply(
-            `${SEPARATOR_BOLD}\n✅ <b>KLAIM GARANSI TERKIRIM!</b>\n${SEPARATOR_BOLD}\n\n` +
-            `🛡️ Purchase #${purchaseId}\n📨 Klaim & bukti sudah diteruskan ke admin.\n\n` +
-            `⏳ Reward seller tetap <b>DITAHAN</b> sampai admin memutuskan.\n` +
-            `📢 Hasil keputusan akan diberitahu di chat ini.\n${SEPARATOR_BOLD}`,
+            `${SEPARATOR_BOLD}\n✅ <b>REFUND OTOMATIS DIPROSES!</b>\n${SEPARATOR_BOLD}\n\n` +
+            `🛡️ Purchase #${purchaseId}\n` +
+            `💸 Refund <b>${formatRupiah(refundAmount)}</b> LANGSUNG masuk saldo kamu.\n` +
+            `💎 Saldo bisa langsung dipakai beli akun lagi.\n${SEPARATOR_BOLD}`,
             { parse_mode: 'HTML' }
         ).catch(() => {});
-        await __editGaransiReceipt(purchaseId, 'claimed');
-        console.log(`🛡️ [GARANSI] Klaim garansi purchase #${purchaseId} dari buyer ${userId} -> menunggu admin.`);
+        // 📢 [NOTIF REFUND] notif refund ke pembeli (dedup anti dobel dgn struk)
+        await notifyRefundToUser(purchase, refundAmount, { dedupKey: `p${purchaseId}` });
+        await __editGaransiReceipt(purchaseId, 'cancelled', formatRupiah(refundAmount));
+        try { globalThis.__REWARD_DUMP_CEPAT && globalThis.__REWARD_DUMP_CEPAT('auto-refund garansi order (buyer bot)'); } catch (eDump) {}
+        console.log(`🛡️ [GARANSI AUTO] Klaim purchase #${purchaseId} dari buyer ${userId} -> AUTO-REFUND ${refundAmount} (tanpa admin).`);
     } catch (e) {
         console.error('🛡️ [GARANSI] submitGaransiClaim error:', e.message);
         ctx.reply('⚠️ Gagal mengirim klaim. Coba lagi.', { parse_mode: 'HTML' }).catch(() => {});
