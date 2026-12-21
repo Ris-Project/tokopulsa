@@ -6430,8 +6430,15 @@ setInterval(async () => {
                     //    menolak akun + menampilkan ALASAN ke worker, escrow web
                     //    dibatalkan (dulu: web tidak pernah tahu, reward web malah
                     //    cair padahal pembeli sudah direfund = bayar 2x).
+                    // 🟩 [ALASAN LENGKAP v2] (2026-12-21) reject_reason ikutkan
+                    //    KELUHAN PEMBELI (claim_text) → webgmail menampilkan
+                    //    alasan yang utuh di riwayat worker ("📝 Alasan: …"),
+                    //    bukan cuma kalimat generik (REQ-OWNER: "ikut tidak
+                    //    terjual dengan alasan nya").
+                    const __claim = String(hold.claim_text || '').trim().replace(/\s+/g, ' ').slice(0, 120);
                     db.prepare(`UPDATE emails SET task_status = 'Rejected', reject_reason = ? WHERE id = ?`)
-                      .run('Klaim garansi pembeli DIKABULKAN — reward hangus & pembeli direfund.', emailData.id);
+                      .run('Klaim garansi pembeli DIKABULKAN — reward hangus & pembeli direfund.' +
+                           (__claim ? ` Keluhan pembeli: "${__claim}"` : ''), emailData.id);
                 }
                 const workerId = hold.worker_id || (emailData ? emailData.used_by : null);
                 if (workerId) {
