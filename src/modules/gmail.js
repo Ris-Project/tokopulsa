@@ -6273,6 +6273,24 @@ function __garansiEditReceiptSafe(holdRef, mode) {
 //    tick berikutnya tetap jalan -> DUA proses berjalan bersamaan = hold
 //    dobel + notip dobel + beban numpuk. Sekarang: tick yang tumpuk langsung skip.
 let __autoPayRunning = false;
+// 🟩 REWARD-CEPAT (2026-12-21): begitu ada event REWARD (gmail terjual-ditahan /
+//    reward cair / reward batal / pembeli klik Done), databaseglobal.json
+//    langsung di-push ke GitHub — TIDAK menunggu tick periodik (2 menit).
+//    Web gmail membaca dump ini untuk mencairkan saldo reward web worker —
+//    dengan push instan ini saldo web ikut cair hitungan DETIK setelah bot,
+//    sama cepatnya dengan saldo bot.
+let __rewardPushAt = 0;
+function __rewardDumpCepat(reason) {
+    try {
+        const now = Date.now();
+        if (now - __rewardPushAt < 5000) return; // anti spam: min 5 dtk antar push
+        __rewardPushAt = now;
+        if (typeof globalThis.__GITHUBSYNC_PUSH === 'function') {
+            globalThis.__GITHUBSYNC_PUSH(reason).catch(() => {});
+        }
+    } catch (e) {}
+}
+globalThis.__REWARD_DUMP_CEPAT = __rewardDumpCepat; // dipakai bot-buyer (tombol Done pembeli)
 setInterval(async () => {
     if (__autoPayRunning) return;
     __autoPayRunning = true;
@@ -6313,6 +6331,7 @@ setInterval(async () => {
                 } catch (e) {}
             }
             console.log(`[Garansi] ⏳ ${soldEmails.length} reward worker DITAHAN (garansi ${getGaransiHoldMinutesLive()} menit). Status: 'GaransiHold'.`);
+            __rewardDumpCepat('reward-ditahan (gmail terjual)'); // 🟩 REWARD-CEPAT: push dump seketika
         }
 
         // ---------- [2] Proses hold yang sudah jatuh tempo (60 menit tanpa klaim -> cair otomatis) ----------
@@ -6385,6 +6404,7 @@ setInterval(async () => {
                     if (refEmails.length > 0) await giveReferralBonusBatch(workerId, refEmails);
                 } catch (e) { console.error("[Garansi] Error release:", e.message); }
             }
+            __rewardDumpCepat('reward-cair (saldo worker bot)'); // 🟩 REWARD-CEPAT: push dump seketika
         }
 
         // ---------- [4] Eksekusi cancel (klaim garansi DIKABULKAN admin -> refund pembeli) ----------
@@ -6413,6 +6433,7 @@ setInterval(async () => {
                 __garansiEditReceiptSafe(hold, 'cancelled');
                 console.log(`[Garansi] ❌ Reward hold #${hold.id} HANGUS + gmail #${hold.email_id} DIHAPUS dari stok (garansi dikabulkan). Worker: ${workerId}.`);
             } catch (e) { console.error("[Garansi] Error cancel:", e.message); }
+            __rewardDumpCepat('reward-batal (klaim garansi dikabulkan)'); // 🟩 REWARD-CEPAT: push dump seketika
         }
 
         const errorEmails = db.prepare(`SELECT * FROM emails WHERE task_status = 'ErrorBuyer' OR task_status = 'CasakuTimeout' OR task_status = 'TokoshoppTimeout' OR task_status = 'BuyerError'`).all();

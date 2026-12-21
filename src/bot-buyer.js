@@ -4911,6 +4911,7 @@ bot.action(/^grw_done_(\d+)$/, async (ctx) => {
         const now = new Date().toISOString();
         const upd = db.prepare(`UPDATE reward_holds SET status = 'release_requested', done_at = ? WHERE purchase_id = ? AND status = 'holding'`);
         upd.run(now, purchaseId);
+        try { globalThis.__REWARD_DUMP_CEPAT && globalThis.__REWARD_DUMP_CEPAT('done-pembeli (semua akun order)'); } catch (eDump) {} // 🟩 REWARD-CEPAT: push dump seketika — saldo web worker cair detik ini juga
         await ctx.answerCbQuery('✅ Done! Terima kasih. Reward seller sedang diproses.').catch(() => {});
         await __editGaransiReceipt(purchaseId, 'released_done');
         console.log(`🛡️ [GARANSI] Pembeli ${ctx.from.id} klik DONE untuk purchase #${purchaseId} -> reward cair cepat.`);
@@ -4999,6 +5000,7 @@ bot.action(/^grw_done_(\d+)_(\d+)$/, async (ctx) => {
         }
         const now = new Date().toISOString();
         db.prepare(`UPDATE reward_holds SET status = 'release_requested', done_at = ? WHERE id = ? AND status = 'holding'`).run(now, holdId);
+        try { globalThis.__REWARD_DUMP_CEPAT && globalThis.__REWARD_DUMP_CEPAT('done-pembeli (satu akun)'); } catch (eDump) {} // 🟩 REWARD-CEPAT: push dump seketika — saldo web worker cair detik ini juga
         await ctx.answerCbQuery('✅ Done untuk akun ini! Terima kasih.').catch(() => {});
         await __editGaransiReceipt(hold, 'released_done');
         console.log(`🛡️ [GARANSI v2] Pembeli ${ctx.from.id} klik DONE (satu-satu) utk akun hold #${holdId} order #${purchaseId}.`);
