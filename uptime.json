@@ -2,12 +2,12 @@
   "format": "bot-gmail-buyer-uptime",
   "version": 1,
   "bot": "3-in-1 worker (main Gmail + buyer + PPOB)",
-  "total_seconds": 1485007,
-  "total_human": "17 hari 4 jam 30 menit 7 detik",
+  "total_seconds": 1485966,
+  "total_human": "17 hari 4 jam 46 menit 6 detik",
   "first_seen": "2026-12-06T07:29:32.439Z",
-  "updated_at": "2026-12-23T12:02:20.377Z",
+  "updated_at": "2026-12-23T12:18:20.068Z",
   "session_started": "2026-12-23T08:34:20.306Z",
-  "session_seconds": 12480,
-  "session_human": "3 jam 28 menit 0 detik",
+  "session_seconds": 13439,
+  "session_human": "3 jam 43 menit 59 detik",
   "reason": "periodik"
 }
