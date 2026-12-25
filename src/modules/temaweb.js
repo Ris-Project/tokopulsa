@@ -319,6 +319,22 @@ module.exports = function initTemaWeb(CTX) {
         const g = t.glass;
         const T1 = v.t1, T2 = v.t2, T3 = v.t3;
 
+        /* 🟩 FIX-CHIP (2026-12-25, REQ-OWNER: "text nya kok ga terlihat —
+           perjelas warna text sesuai tema") — warna TEKS chip/tab AKTIF
+           dihitung dari KECERAHAN aksen tema (t3): aksen terang → teks gelap,
+           aksen gelap → teks putih. Dulu teks chip aktif selalu PUTIH sementara
+           isi chip-nya ditimpa warna kartu oleh .chip{...!important} di bawah →
+           chip aktif jadi putih-di-atas-putih (teks tak terlihat). */
+        const CHIP_FG = (function (hx) {
+            try {
+                const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hx || ''));
+                if (!m) return '#ffffff';
+                const n = parseInt(m[1], 16);
+                const L = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+                return L > 0.62 ? '#16202e' : '#ffffff';
+            } catch (eFg) { return '#ffffff'; }
+        })(T3);
+
         // Warna permukaan utk tema POLOS (glass=null): pakai softA/softB/outer
         const SOFTA = v.softA || '#eef6f3';
         const SOFTB = v.softB || '#f0f7f4';
@@ -384,6 +400,10 @@ input:focus{border-color:var(--t3)!important}
 .btn{box-shadow:0 5px 14px ${v.shadow || 'rgba(13,138,124,.30)'}!important}
 .btn.ghost{background:var(--card)!important;color:var(--t3)!important;border-color:var(--t3)!important}
 .saldo-card,.qa-row,.card,.prod,.hist,.sheet,.nav,.chip,.pm,.backbtn{background:var(--card)!important}
+/* 🟩 FIX-CHIP: chip & tab AKTIF kembali berisi aksen tema + teks otomatis
+   (gelap/putih menurut kecerahan aksen) — selalu terbaca di semua tema. */
+.chip.on{background:var(--t3)!important;border-color:var(--t3)!important;color:${CHIP_FG}!important}
+.tabs button.on{color:${CHIP_FG}!important}
 .backbtn{color:var(--t3)!important;border-color:var(--line)!important}
 .buybox,.saldo-row,.sn-box{background:${SOFTB}!important}
 .chat .bub{background:var(--card)!important}
@@ -429,12 +449,9 @@ ${isDark ? `/* --- 🟩 perbaikan kontras teks utk komponen berlatar TETAP (req-
 .csinpbar input{color:#16202e!important}
 .tabs{background:rgba(255,255,255,.86)!important}
 .tabs button{color:#5b708a!important}
-.tabs button.on{background:var(--t3)!important;color:#16202e!important}
-.chip.on{color:#16202e!important}
 .warnbox,.okbox,.st-WAITING_PAYMENT,.st-PAID_UNPROCESSED,.st-PROCESSING,.st-SUCCESS,.st-FAILED,.st-EXPIRED,.st-CANCELLED,.countdown,.toast{color-scheme:light}
-` : `/* --- 🟩 tema kaca terang: chip/tab aktif aksen terang -> teks gelap biar jelas --- */
-.chip.on{color:#16202e!important}
-.tabs button.on{color:#16202e!important}
+` : `/* --- 🟩 FIX-CHIP (2026-12-25): chip/tab aktif kini diatur CSS tema dasar —
+   isi aksen tema + teks otomatis gelap/putih menurut kecerahan aksen --- */
 `}
 `;
         }
