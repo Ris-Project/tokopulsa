@@ -1811,7 +1811,7 @@ async function __mainDegradedReply(ctx, eDb, label) {
     try { if (eDb && __DBG) __DBG.noteError(eDb); } catch (e) {}
     const v = (typeof global.getBotVersion === 'function') ? String(global.getBotVersion()) : 'v9.86';
     try {
-        if (__DBG) return await ctx.reply(__DBG.degradedNotice(label || 'BOT UTAMA GMAIL', v, 'https://tokopulsa.riswanxproject.workers.dev'), { parse_mode: 'HTML', disable_web_page_preview: true });
+        if (__DBG) return await ctx.reply(__DBG.degradedNotice(label || 'BOT UTAMA GMAIL', v, 'https://toko.pulsax.my.id'), { parse_mode: 'HTML', disable_web_page_preview: true });
     } catch (e2) {}
     try { await ctx.reply('⚠️ Menu belum siap — database toko sedang sibuk. Coba lagi beberapa menit (pulih otomatis).'); } catch (e3) {}
 }

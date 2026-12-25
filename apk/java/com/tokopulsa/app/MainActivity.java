@@ -87,13 +87,14 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     // Sumber katalog (dicoba berurutan). Param t= hanya cache-buster.
-    // 🟩 FIX-URL-2026-12-25: server UTAMA kini worker yang AKTIF
-    //    (tokopulsa.riswanxproject.workers.dev — terverifikasi hidup,
-    //    /api/toko/catalog = 200 OK). tokopulsa.sanx.cloud mati (DNS
-    //    kosong + halaman Cloudflare "There is nothing here yet").
+    // 🟩 FIX-DOMAIN-2 (2026-12-25): permintaan pemilik — UTAMA kini
+    //    https://toko.pulsax.my.id/ (custom domain admin; terverifikasi
+    //    200 OK, toko & katalog identik dengan worker). Cadangan: worker
+    //    aktif (riswanxproject.workers.dev) lalu sanx.cloud.
     private static final String[][] SOURCES = {
-        {"https://tokopulsa.riswanxproject.workers.dev/api/toko/catalog?t=", "Tokopulsa (server aktif)"},
-        {"https://tokopulsa.sanx.cloud/api/toko/catalog?t=", "TokoPulsa (server admin)"},
+        {"https://toko.pulsax.my.id/api/toko/catalog?t=", "TokoPulsa (toko.pulsax.my.id)"},
+        {"https://tokopulsa.riswanxproject.workers.dev/api/toko/catalog?t=", "Tokopulsa (cadangan 1)"},
+        {"https://tokopulsa.sanx.cloud/api/toko/catalog?t=", "TokoPulsa (cadangan 2)"},
     };
 
     private static final String ASSET_FILE = "toko_default.json";
@@ -136,15 +137,19 @@ public class MainActivity extends Activity {
     private boolean hasLocal = false;
 
     // ==== 🟩 WEB-SHELL: toko web DI DALAM aplikasi (layar utama) ====
-    // 🟩 FIX-URL-2026-12-25: STORE_HOME pindah ke worker AKTIF
-    //    https://tokopulsa.riswanxproject.workers.dev/ (terverifikasi 200 OK:
-    //    login, beli, top up QRIS jalan). Dulu https://tokopulsa.sanx.cloud/
-    //    — DNS-nya kosong & worker lama di situ tidak terpasang, WebView
-    //    hanya menampilkan halaman Cloudflare "There is nothing here yet".
-    //    ALT = sanx.cloud (custom domain admin; dipakai otomatis bila
-    //    server utama gagal & domain itu aktif kembali).
-    private static final String STORE_HOME = "https://tokopulsa.riswanxproject.workers.dev/";
-    private static final String STORE_HOME_ALT = "https://tokopulsa.sanx.cloud/";
+    // 🟩 FIX-DOMAIN-2 (2026-12-25): permintaan pemilik — server UTAMA =
+    //    https://toko.pulsax.my.id/ (custom domain admin; terverifikasi
+    //    200 OK: judul "TOKOPULSA — Beli Pulsa, Kuota & PPOB", katalog API
+    //    identik dgn worker). Rantai cadangan OTOMATIS bila utama gagal:
+    //    1) https://tokopulsa.riswanxproject.workers.dev/  (worker aktif)
+    //    2) https://tokopulsa.sanx.cloud/                   (domain lama)
+    //    lalu kotak error + katalog offline. Halaman challenge Cloudflare
+    //    ("Just a moment...") dibungkus splash "Mengamankan koneksi...".
+    private static final String STORE_HOME = "https://toko.pulsax.my.id/";
+    private static final String[] STORE_FALLBACKS = {
+        "https://tokopulsa.riswanxproject.workers.dev/",
+        "https://tokopulsa.sanx.cloud/",
+    };
     private WebView webView;
     private FrameLayout webLayer;
     private LinearLayout webOverlay;
@@ -153,9 +158,11 @@ public class MainActivity extends Activity {
     private TextView webErrDesc;
     private boolean webLayerOn = false;
     private boolean webLoadFailed = false;
-    private boolean triedAlt = false;
+    private int fallbackIdx = 0;              // 🟩 index STORE_FALLBACKS berikutnya
     private String mainNavUrl = null;
     private String currentStoreUrl = null;
+    private Runnable challengeTimer = null;   // 🟩 penjaga halaman challenge Cloudflare
+    private long lastBackAt = 0L;             // 🟩 tekan back 2x untuk keluar
 
     private static final int PAGE = 60;
 
@@ -174,6 +181,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        try { // 🟩 seperti aplikasi sungguhan: bar status & navigasi senada navy
+            getWindow().setStatusBarColor(C_BG);
+            getWindow().setNavigationBarColor(C_BG);
+        } catch (Throwable ignore) { }
 
         FrameLayout rootF = new FrameLayout(this);
         rootF.setBackgroundColor(C_BG);
@@ -422,13 +433,20 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // tombol back: di dalam toko web → mundur satu halaman web dulu
+        // tombol back: di dalam toko web → mundur satu halaman web dulu;
+        // di halaman paling awal → tekan 2x untuk keluar (seperti app sungguhan)
         if (webLayerOn && webView != null) {
             try {
                 if (webView.canGoBack()) { webView.goBack(); return; }
             } catch (Throwable ignore) { }
         }
-        super.onBackPressed();
+        long now = System.currentTimeMillis();
+        if (now - lastBackAt < 2000L) {
+            super.onBackPressed();
+            return;
+        }
+        lastBackAt = now;
+        Toast.makeText(this, "Tekan sekali lagi untuk keluar", Toast.LENGTH_SHORT).show();
     }
 
     private final Runnable autoTick = new Runnable() {
@@ -715,7 +733,11 @@ public class MainActivity extends Activity {
         c.setReadTimeout(12000);
         c.setRequestProperty("Cache-Control", "no-cache");
         c.setRequestProperty("Accept", "*/*");
-        c.setRequestProperty("User-Agent", "TokoPulsa-App");
+        // 🟩 UA ramban (Chrome Android) — dulu "TokoPulsa-App" bisa di-403
+        //    oleh Cloudflare bot-fight di toko.pulsax.my.id.
+        c.setRequestProperty("User-Agent",
+                "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) "
+                        + "Chrome/120.0.0.0 Mobile Safari/537.36 TokoPulsaAPK/1.0");
         int code = c.getResponseCode();
         if (code != 200) throw new Exception("HTTP " + code);
         BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
@@ -1018,13 +1040,18 @@ public class MainActivity extends Activity {
             cm.setAcceptThirdPartyCookies(webView, true);
         } catch (Throwable ignore) { }
         webView.setBackgroundColor(C_BG);
+        // 🟩 rasa aplikasi sungguhan: tanpa efek glow di tepi & tanpa scrollbar
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 if (url == null) return false;
                 if (url.startsWith("http://") || url.startsWith("https://")) {
                     String host = Uri.parse(url).getHost();
-                    if (host != null && (host.equals("tokopulsa.riswanxproject.workers.dev")
+                    if (host != null && (host.equals("toko.pulsax.my.id")
+                            || host.equals("tokopulsa.riswanxproject.workers.dev")
                             || host.equals("tokopulsa.sanx.cloud"))) {
                         return false; // halaman toko → tetap di dalam aplikasi
                     }
@@ -1042,32 +1069,41 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 mainNavUrl = url;      // URL utama terakhir (utk bedakan error sub-resource)
                 webLoadFailed = false;
+                cancelChallengeWait();
                 super.onPageStarted(view, url, favicon);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (!webLoadFailed && webOverlay != null) webOverlay.setVisibility(View.GONE);
-                // 🟩 FIX-URL-2026-12-25: Cloudflare menyajikan halaman kosong
-                //    "There is nothing here yet" dengan HTTP 200 — TIDAK
-                //    memicu onReceivedError/onReceivedHttpError, jadi dulu
-                //    halaman kosong itu terus tampil di aplikasi. Deteksi di
-                //    sini → otomatis pindah ke server cadangan / kotak error
-                //    (katalog offline tetap tersedia).
-                if (!webLoadFailed && url != null && url.startsWith("http")) {
+                // 🟩 FIX-URL-2026-12-25: Cloudflare bisa menyajikan (a) halaman
+                //    kosong "There is nothing here yet" ATAU (b) challenge
+                //    "Just a moment..." — keduanya HTTP 200 sehingga TIDAK
+                //    memicu onReceivedError/onReceivedHttpError. Deteksi via
+                //    isi halaman → (a) pindah server cadangan / kotak error,
+                //    (b) splash "Mengamankan koneksi..." + batas 12 detik.
+                final String finishedUrl = url;
+                if (finishedUrl != null && finishedUrl.startsWith("http")) {
                     try {
                         view.evaluateJavascript(
-                            "(function(){try{var t=(document.body?document.body.innerText:'')"
-                                + "+' '+(document.title||'');"
-                                + "return (t.indexOf('There is nothing here yet')>=0"
-                                + "||t.indexOf('error code: 1042')>=0)?'1':'0';}"
-                                + "catch(e){return '0';}})()",
+                            "(function(){try{var t=((document.title||'')+' '"
+                                + "+(document.body?document.body.innerText:''));"
+                                + "if(t.indexOf('Just a moment')>=0)return 'c';"
+                                + "if(t.indexOf('There is nothing here yet')>=0"
+                                + "||t.indexOf('error code: 1042')>=0)return 'e';"
+                                + "return 'o';}catch(e){return 'o';}})()",
                             new android.webkit.ValueCallback<String>() {
                                 @Override
                                 public void onReceiveValue(String v) {
-                                    if (v != null && v.contains("1") && !webLoadFailed) {
+                                    if (v == null || mainNavUrl == null
+                                            || !mainNavUrl.equals(finishedUrl)) return;
+                                    if (v.contains("\"e\"") && !webLoadFailed) {
                                         webLoadFailed = true;
                                         handleWebFail("Server toko tidak tersedia (halaman kosong Cloudflare).");
+                                    } else if (v.contains("\"c\"") && !webLoadFailed) {
+                                        startChallengeWait(finishedUrl);
+                                    } else if (v.contains("\"o\"") && !webLoadFailed) {
+                                        cancelChallengeWait();
+                                        if (webOverlay != null) webOverlay.setVisibility(View.GONE);
                                     }
                                 }
                             });
@@ -1093,8 +1129,14 @@ public class MainActivity extends Activity {
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 try {
                     if (request != null && request.isForMainFrame()) {
-                        webLoadFailed = true;
-                        handleWebFail("HTTP " + response.getStatusCode());
+                        // 🟩 hanya halaman navigasi yang BENAR-BENAR gagal —
+                        //    hindari ganda-olah saat rantai cadangan berjalan
+                        String u = String.valueOf(request.getUrl());
+                        if (mainNavUrl != null && u != null
+                                && (u.equals(mainNavUrl) || u.startsWith(mainNavUrl))) {
+                            webLoadFailed = true;
+                            handleWebFail("HTTP " + response.getStatusCode());
+                        }
                     }
                 } catch (Throwable ignore) { }
                 super.onReceivedHttpError(view, request, response);
@@ -1129,11 +1171,48 @@ public class MainActivity extends Activity {
         webOverlay.setBackgroundColor(C_BG);
         webOverlay.setPadding(dp(24), dp(24), dp(24), dp(24));
 
+        // 🟩 SPLASH BERLOGO (2026-12-25): seperti aplikasi sungguhan —
+        //    logo + nama + subjudul + indikator + status, bukan teks polos.
+        LinearLayout splashBox = new LinearLayout(this);
+        splashBox.setOrientation(LinearLayout.VERTICAL);
+        splashBox.setGravity(Gravity.CENTER);
+        int splashLogoId = rid("store_logo");
+        if (splashLogoId != 0) {
+            ImageView slogo = new ImageView(this);
+            slogo.setImageResource(splashLogoId);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(112), dp(112));
+            slp.bottomMargin = dp(14);
+            splashBox.addView(slogo, slp);
+        }
+        TextView sname = new TextView(this);
+        SpannableString sn = new SpannableString("TokoPulsa");
+        sn.setSpan(new ForegroundColorSpan(C_TEXT), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sn.setSpan(new ForegroundColorSpan(C_CYAN), 4, 9, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sname.setText(sn);
+        sname.setTextSize(26f);
+        sname.setTypeface(Typeface.DEFAULT_BOLD);
+        sname.setGravity(Gravity.CENTER);
+        splashBox.addView(sname);
+        TextView stag = new TextView(this);
+        stag.setText("Beli Pulsa · Kuota · PPOB · Game");
+        stag.setTextColor(C_DIM);
+        stag.setTextSize(12f);
+        stag.setGravity(Gravity.CENTER);
+        stag.setPadding(0, dp(4), 0, 0);
+        splashBox.addView(stag);
+        ProgressBar sbar = new ProgressBar(this);
+        LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(28));
+        sbp.topMargin = dp(18);
+        splashBox.addView(sbar, sbp);
+        webOverlay.addView(splashBox);
+
         webSplash = new TextView(this);
         webSplash.setText("Membuka toko...");
         webSplash.setTextColor(C_DIM);
-        webSplash.setTextSize(14f);
+        webSplash.setTextSize(12f);
         webSplash.setGravity(Gravity.CENTER);
+        webSplash.setPadding(0, dp(14), 0, 0);
         webOverlay.addView(webSplash);
 
         webErrBox = new LinearLayout(this);
@@ -1171,13 +1250,15 @@ public class MainActivity extends Activity {
         retry.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // 🟩 FIX-URL-2026-12-25: "Coba Lagi" selalu mulai dari server
-                //    UTAMA (dulu bisa terjebak selamanya di server cadangan
-                //    yang mati). Path + query terakhir tetap dipertahankan.
+                // 🟩 "Coba Lagi" selalu mulai dari server UTAMA (rantai
+                //    cadangan dimulai ulang). Path + query terakhir tetap
+                //    dipertahankan.
                 String cur = currentStoreUrl;
                 String rest = "";
                 if (cur != null) {
-                    String[] bases = {STORE_HOME_ALT, STORE_HOME};
+                    String[] bases = new String[STORE_FALLBACKS.length + 1];
+                    for (int i = 0; i < STORE_FALLBACKS.length; i++) bases[i] = STORE_FALLBACKS[i];
+                    bases[STORE_FALLBACKS.length] = STORE_HOME;
                     for (String base : bases) {
                         if (cur.startsWith(base)) { rest = cur.substring(base.length()); break; }
                     }
@@ -1217,13 +1298,14 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
-    // Muat URL toko web di WebView (dengan splash + fallback server cadangan)
+    // Muat URL toko web di WebView (dengan splash + rantai server cadangan)
     private void loadStore(String url) {
         try {
             currentStoreUrl = url;
             mainNavUrl = url;
-            if (url.startsWith(STORE_HOME)) triedAlt = false;
+            if (url.startsWith(STORE_HOME)) fallbackIdx = 0; // mulai rantai dari awal
             webLoadFailed = false;
+            cancelChallengeWait();
             if (webSplash != null) {
                 webSplash.setText("Membuka toko...");
                 webSplash.setVisibility(View.VISIBLE);
@@ -1233,17 +1315,74 @@ public class MainActivity extends Activity {
             showWebLayer();
             webView.loadUrl(url);
         } catch (Throwable t) {
+            webLoadFailed = true;
             handleWebFail(null);
         }
     }
 
+    // 🟩 Halaman "Just a moment..." (challenge Cloudflare): sembunyikan di
+    //    balik splash "Mengamankan koneksi..." — JS challenge berjalan di
+    //    baliknya lalu otomatis lanjut ke toko. Bila lebih dari 12 detik
+    //    belum lolos, anggap gagal → pindah ke server cadangan.
+    private void startChallengeWait(final String expectedUrl) {
+        cancelChallengeWait();
+        if (webSplash != null) {
+            webSplash.setText("Mengamankan koneksi aman...");
+            webSplash.setVisibility(View.VISIBLE);
+        }
+        if (webErrBox != null) webErrBox.setVisibility(View.GONE);
+        if (webOverlay != null) webOverlay.setVisibility(View.VISIBLE);
+        challengeTimer = new Runnable() {
+            @Override
+            public void run() {
+                if (mainNavUrl != null && mainNavUrl.equals(expectedUrl) && !webLoadFailed) {
+                    webLoadFailed = true;
+                    handleWebFail("Server utama lambat merespons (pemeriksaan keamanan).");
+                }
+            }
+        };
+        main.postDelayed(challengeTimer, 12000L);
+    }
+
+    private void cancelChallengeWait() {
+        if (challengeTimer != null) {
+            main.removeCallbacks(challengeTimer);
+            challengeTimer = null;
+        }
+    }
+
     private void handleWebFail(String why) {
-        // server utama gagal & cadangan belum dicoba → pindah otomatis
-        if (!triedAlt && currentStoreUrl != null && currentStoreUrl.startsWith(STORE_HOME)) {
-            triedAlt = true;
-            String rest = currentStoreUrl.length() > STORE_HOME.length()
-                    ? currentStoreUrl.substring(STORE_HOME.length()) : "";
-            loadStore(STORE_HOME_ALT + rest);
+        // 🟩 rantai cadangan otomatis: utama → cadangan 1 → cadangan 2 →
+        //    kotak error + katalog offline. Path/query terakhir dipertahankan.
+        cancelChallengeWait();
+        String baseNow = null;
+        if (currentStoreUrl != null) {
+            if (currentStoreUrl.startsWith(STORE_HOME)) baseNow = STORE_HOME;
+            else {
+                for (String fb : STORE_FALLBACKS) {
+                    if (currentStoreUrl.startsWith(fb)) { baseNow = fb; break; }
+                }
+            }
+        }
+        String next = null;
+        if (baseNow != null) {
+            if (baseNow.equals(STORE_HOME)) {
+                if (fallbackIdx < STORE_FALLBACKS.length) next = STORE_FALLBACKS[fallbackIdx];
+            } else {
+                for (int i = 0; i < STORE_FALLBACKS.length; i++) {
+                    if (STORE_FALLBACKS[i].equals(baseNow)
+                            && i + 1 < STORE_FALLBACKS.length) {
+                        next = STORE_FALLBACKS[i + 1];
+                        break;
+                    }
+                }
+            }
+        }
+        if (next != null) {
+            String rest = (currentStoreUrl != null && currentStoreUrl.length() > baseNow.length())
+                    ? currentStoreUrl.substring(baseNow.length()) : "";
+            if (baseNow.equals(STORE_HOME)) fallbackIdx++;
+            loadStore(next + rest);
             return;
         }
         if (webSplash != null) webSplash.setVisibility(View.GONE);

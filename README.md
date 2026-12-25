@@ -247,10 +247,13 @@ Cek **berurutan** — penyebab #1 paling sering:
 
 Terverifikasi 2026-12-02: domain custom `tokopulsa.sanx.cloud` **bukan** Worker hasil deploy Actions (route baru seperti `/wk-dbsync` tidak ada di sana; `/health` menunjukkan versi berbeda). Semua fitur terbaru (QR besar + Download QRIS, auto-heal, dst.) **aktif di `https://bot-gmail-buyer.<subdomain-akun>.workers.dev`**. Agar domain custom memakai Worker yang benar: Dashboard Cloudflare (akun yang dipakai Actions) → **Workers & Pages → bot-gmail-buyer → Settings → Domains & Routes → Add Custom Domain** → `tokopulsa.sanx.cloud` (zona domain harus berada di akun yang sama), lalu hapus domain dari worker lama.
 
-🟩 **UPDATE 2026-12-25 (FIX APK "There is nothing here yet")**: `tokopulsa.sanx.cloud` kini **mati** (DNS kosong / worker lama tidak terpasang → Cloudflare menyajikan halaman kosong *"There is nothing here yet"* — inilah yang dulu tampil saat APK dibuka). Server toko yang **aktif & terverifikasi** sekarang: `https://tokopulsa.riswanxproject.workers.dev/` (`/health` OK, `/api/toko/catalog` 200 OK). Karena itu:
-- **APK**: `STORE_HOME` diarahkan ke `tokopulsa.riswanxproject.workers.dev`, ALT = `tokopulsa.sanx.cloud`; WebView kini **mendeteksi halaman kosong Cloudflare (HTTP 200)** dan otomatis pindah ke server cadangan / kotak error + katalog offline.
-- **Bot & web**: semua tombol/link "🌐 Web Toko" (`bot-buyer.js`, `bot-ppob.js`, `app.js`, `db-guard.js`, `worker-entry.js`) diarahkan ke `https://tokopulsa.riswanxproject.workers.dev`.
-- Bila domain custom `tokopulsa.sanx.cloud` diaktifkan kembali di akun yang sama (Add Custom Domain seperti di atas), APK **perlu build ulang** agar ALT-nya benar (ALT sudah terlanjur menunjuk ke `sanx.cloud`, jadi build ulang berikutnya sudah otomatis benar).
+🟩 **UPDATE 2026-12-25 v2 (FIX APK "There is nothing here yet" + permintaan pemilik)**: `tokopulsa.sanx.cloud` **mati** (DNS kosong / worker lama tidak terpasang → Cloudflare menyajikan halaman kosong *"There is nothing here yet"* — inilah yang dulu tampil saat APK dibuka). Sesuai permintaan pemilik, server UTAMA kini **`https://toko.pulsax.my.id/`** — terverifikasi 200 OK (judul "TOKOPULSA — Beli Pulsa, Kuota & PPOB", `/api/toko/catalog` identik dengan worker; catatan: tanpa User-Agent browser, Cloudflare bot-fight mengembalikan 403 "Just a moment" — APK kini mengirim UA browser, dan halaman challenge dibungkus splash "Mengamankan koneksi..." dengan batas 12 detik). Rantai cadangan otomatis di APK:
+1. `https://toko.pulsax.my.id/` (utama, permintaan pemilik)
+2. `https://tokopulsa.riswanxproject.workers.dev/` (worker hasil deploy Actions — `/health` OK v10.00)
+3. `https://tokopulsa.sanx.cloud/` (domain lama, bila diaktifkan kembali)
+4. Kotak error + katalog offline bawaan APK.
+- **APK ("seperti APK sungguhan")**: splash berlogo (logo + nama + subjudul + spinner), bar status/navigasi senada navy, tanpa glow overscroll/scrollbar, tombol Back mundur di web & tekan 2x untuk keluar, halaman kosong/challenge Cloudflare dideteksi dan ditangani otomatis.
+- **Bot & web**: semua tombol/link "🌐 Web Toko" (`bot-buyer.js`, `bot-ppob.js`, `app.js`, `db-guard.js`, `worker-entry.js`) diarahkan ke `https://toko.pulsax.my.id`. `WEBHOOK_URL` di `wrangler.toml` TETAP `tokopulsa.riswanxproject.workers.dev` (endpoint webhook aktif — jangan diubah).
 
 ## 17. 🟩 FIX-IP-GONTA-GANTI — Relay IP Statis untuk H2H OkeConnect
 

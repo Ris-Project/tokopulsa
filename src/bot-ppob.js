@@ -302,11 +302,11 @@ async function __ppobDegradedReply(ctx, eDb) {
         const { Markup } = require('telegraf');
         const rows = [];
         if (adminU) rows.push([Markup.button.url('💬 Chat Admin', `https://t.me/${adminU}`)]);
-        rows.push([Markup.button.url('🌐 Web Toko', 'https://tokopulsa.riswanxproject.workers.dev')]);
+        rows.push([Markup.button.url('🌐 Web Toko', 'https://toko.pulsax.my.id')]);
         kb = Markup.inlineKeyboard(rows);
     } catch (eKb) { kb = null; }
     try {
-        if (__DBG_PPOB) return await ctx.reply(__DBG_PPOB.degradedNotice('BOT PPOB', v, 'https://tokopulsa.riswanxproject.workers.dev'), { parse_mode: 'HTML', reply_markup: kb, disable_web_page_preview: true });
+        if (__DBG_PPOB) return await ctx.reply(__DBG_PPOB.degradedNotice('BOT PPOB', v, 'https://toko.pulsax.my.id'), { parse_mode: 'HTML', reply_markup: kb, disable_web_page_preview: true });
     } catch (e2) {}
     try { await ctx.reply('⚠️ Menu belum siap — database toko sedang sibuk. Coba lagi beberapa menit (pulih otomatis).'); } catch (e3) {}
 }
