@@ -213,9 +213,8 @@ async function showAdminPanel(ctx, page = 1) {
             [PBTN('🎛️ ON/OFF Metode Topup', 'adm:qris_toggle')],
             [PBTN('🖥️ Set Expired VPS', 'adm:vps_menu')],
             [PBTN('📣 Broadcast Pesan', 'adm:broadcast'), PBTN('📰 Kirim Info Web', 'adm:webinfo')],
-            // 🟩 TEMA-WEB v1: ganti TEMA HALAMAN WEB toko (10 polosan + 10 anime
-            //   transparan + 10 cewek cantik transparan) langsung dari bot.
-            [PBTN('🎨 Tema Web Toko (30 Tema)', 'adm:temaweb')],
+            // 🟩 TEMA-WEB DIHAPUS (2026-12-25): web toko tidak ada lagi —
+            //   toko kini berupa aplikasi TokoPulsa (build otomatis).
             // [v7.1 HAPUS] Tombol '📦 Backup DB', '📂 Restore DB' & '🔄 Auto Backup'
             // DIHAPUS dari Panel Admin PPOB — backup/restore kini TERPUSAT di
             // ADMIN BOT UTAMA (menu utama HUB): Global Backup + Restore Global.

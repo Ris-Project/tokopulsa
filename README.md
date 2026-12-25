@@ -96,12 +96,17 @@ Dana pembayaran APIQris TIDAK ditampung — langsung masuk QRIS merchant kamu.
 ✅ **Bot utama Gmail** — tugas registrasi, reward, referral, withdraw DANA via OkeConnect, tema menu, panel admin.
 ✅ **Bot buyer** — toko Gmail, QRIS APIQris otomatis, topup saldo, garansi, live chat.
 ✅ **Bot PPOB (baru)** — beli pulsa/kuota/masaaktif/token PLN/topup game/ewallet via **OkeConnect H2H**, topup saldo QRIS (Casaku/APIQris), panel admin (produk, markup, promo, reseller, banner, versi bot, blokir user, broadcast), referral & bonus, notip channel, cetak struk, live chat admin, ON/OFF QRIS otomatis, anti double-refund, non-blocking transaksi.
-✅ **🌐 WEBKUOTA (baru)** — **toko web tanpa Telegram** (`/webkuota`): pembeli daftar/masuk pakai **nomor HP + password**, beli produk PPOB yang sama (harga ikut markup & promo bot), bayar QRIS otomatis (APIQris/Casaku) atau saldo web, gagal → auto-refund saldo, riwayat + top up saldo web, notifikasi admin via bot PPOB, penjualan tercatat ke Laporan Keuntungan bot. Detail lengkap: `PANDUAN-WEBKUOTA.txt`.
+✅ **📱 APLIKASI TOKOPULSA (baru, 2026-12-25) — pengganti toko web (webkuota DIHAPUS)** — toko kini berupa **APK Android build otomatis** (workflow `build-apk.yml`, tanpa Gradle: aapt2 + javac + d8 + zipalign + apksigner). Setiap push ke `main` membangun `TokoPulsa.apk` dan memasangnya di **GitHub Release "latest"** (versi code monoton, keystore ikut repo supaya update saling menggantikan).
+  - Katalog pulsa/kuota/PLN/game/e-wallet berasal dari DB bot PPOB yang sama; harga dihitung server-side (markup admin + promo) — endpoint JSON: `GET /api/toko/catalog` & `GET /api/toko/info` (modul `src/apkapi.js`, backend baca-saja).
+  - Katalog bawaan tertanam di APK (`assets/toko_default.json`, dibuat `scripts/gen_apk_catalog.py` dari `databaseglobal.json`) → **buka aplikasi langsung tampil, TANPA internet**; saat online katalog memperbarui otomatis (saat dibuka + tiap 45 detik, tanpa perlu tap Perbarui).
+  - Tombol **Beli** membuka deep-link `t.me/<botPPOB>?start=beli_<kode>` → bot langsung menampilkan produk + minta nomor tujuan (handler di `modules/ppob.js`) — **pembayaran & semua fitur admin tetap 100% di dalam bot Telegram**.
+  - Unduh APK: halaman **Release → latest** repo ini, atau `GET /apk` di URL worker (redirect ke Release).
+  - Perintah web yang dihapus ikut bersih: `/namatoko`, `/temaweb`, tombol "🎨 Tema Web Toko", toko web `/webkuota` & `/` (root kini = unduh APK).
 ✅ **🌐 SALDO WEB via BOT (baru)** — admin bot PPOB bisa **tambah & kurangi saldo web** user toko web langsung dari Telegram: tombol `🌐 Saldo Web Toko` di Panel Admin (daftar user, pencarian No. HP/nama, paginasi, detail user, riwayat mutasi) + perintah cepat **`/websaldo <nohp> <nominal>`** (nominal negatif = kurangi). Semua mutasi tercatat di tabel audit `web_saldo_logs` (Ref WS-XXXXXX) + notip ke semua admin.
 ✅ **🚫 TANPA TANDA GANGGUAN (v9.59, 2026-12-05)** — fitur TANDA GANGGUAN PRODUK (OTOMATIS) v9.44 **dihapus total**: semua produk kini SELALU tampil bersih & normal tanpa ⚠️/badge `⚠ GANGGUAN` di bot maupun toko web. Tabel `product_gangguan` di-drop otomatis saat boot sehingga semua tanda lama hilang sendiri setelah deploy. Transaksi gagal karena apa pun tetap auto-refund — hanya saja produk tidak pernah ditandai lagi.
 ✅ **💰 FIX SALDO TERUS BERTAMBAH / REFUND DOBEL (v9.61, 2026-12-05)** — akar masalah saldo user yang nambah terus saat refund: semua refund dulu pakai pola *baca-flag-dulu-baru-tambah* sehingga 2 proses (tick safety-net 60 dtk + handler timeout 60 dtk + cron Workers + poll web) bisa refund trx yang sama BERSAMAAN. Sekarang semua pemindahan saldo memakai **klaim atomik di database** (`UPDATE ... WHERE saldo_refunded = 0/1`, hanya pemenang klaim yang boleh memindahkan uang) di: refund bot (FAILED/timeout/error), undo-refund saat sukses, refund toko web, top up saldo web QRIS, kredit deposit QRIS (klaim DB `pending → paid`, bukan lagi dedup memori), dan bonus referral (`transaction_ref` dibuat UNIK + `INSERT OR IGNORE`). Duplikat bonus lama dibersihkan otomatis saat boot. Teruji: 5 refund bersamaan → saldo pasti nambah sekali (tes `scripts/test-refund-race-v9.61.js`, 8/8 lolos). Detail: `PATCH-NOTES-v9.61-FIX-REFUND-DOBEL.txt`.
 ✅ **🔄 SYNC PRODUK PROVIDER OTOMATIS (v9.45, 2026-12-04)** — semua produk ditarik **otomatis dari daftar harga OkeConnect** (`okeconnect.com/harga/json?id=...`): produk baru langsung dibuat, harga modal ikut harga terbaru (harga jual tetap dihitung markup/promo); sejak v9.59 status `0`/`1` provider **tidak lagi dipakai menandai apa pun** (semua produk normal). Kategori aktif: **Pulsa, Kuota (Telkomsel/XL/Axis/Indosat/Tri/Smartfren/ByU/Nasional), Token PLN + e-money, E-Wallet, Voucher Game** — kategori tagihan/bulk di-skip otomatis. **Sejak v9.60 auto-sync MATI (default)** — sync hanya jalan saat admin menekan tombol **`🔄 Sync Produk Provider`** di Panel Admin (tidak ada lagi notip "AUTO-SYNC PRODUK GAGAL" otomatis). Untuk mengaktifkan kembali auto-sync: set `sync_harga_minutes` > 0 di `bot_settings`. Setting: `sync_harga_url`, `sync_harga_minutes` (0=mati, default), `sync_harga_skip`. Produk yang disembunyikan manual tidak ditimpa; produk yang tidak ada di daftar tidak dihapus.
-✅ Banner otomatis per modul, adzan otomatis, auto broadcast, auto-refund WD, backup global, cron per menit pemulih QRIS pending untuk **ketiga** bot + tick pemulih pesanan web.
+✅ Banner otomatis per modul, adzan otomatis, auto broadcast, auto-refund WD, backup global, cron per menit pemulih QRIS pending untuk **ketiga** bot.
 
 ⚠️ **Bedanya di Workers**: restore dari file `.db`/`.zip` dinonaktifkan; backup berupa dump JSON; log via `wrangler tail`; plan gratis pun bisa.
 
@@ -110,13 +115,21 @@ Dana pembayaran APIQris TIDAK ditampung — langsung masuk QRIS merchant kamu.
 ## 4. Struktur repo
 
 ```
-├── .github/workflows/deploy.yml   # auto deploy saat push ke main
+├── .github/workflows/deploy.yml   # auto deploy Worker saat push ke main
+├── .github/workflows/build-apk.yml # 🟩 auto build APK TokoPulsa → Release "latest"
+├── apk/                            # 🟩 sumber APK TokoPulsa (build otomatis)
+│   ├── AndroidManifest.xml         #    package com.tokopulsa.app, minSdk 21
+│   ├── java/com/tokopulsa/app/MainActivity.java  # UI katalog (tanpa Gradle)
+│   ├── res/ (ikon launcher + logo) │ assets/toko_default.json (katalog offline)
+│   ├── keystore/tokopulsa.keystore #    kunci signing (pass: lihat build.sh)
+│   └── build.sh                    #    aapt2 + javac + d8 + zipalign + apksigner
 ├── wrangler.toml                  # Worker + DO + cron + alias shim (+ alias winston)
 ├── src/
 │   ├── app.js                     # bot utama Gmail + auto-start buyer & ppob
 │   ├── bot-buyer.js               # bot buyer (Toko Gmail, QRIS APIQris)
-│   ├── bot-ppob.js                # 🟩 BOT KE-3 (PPOB OkeConnect H2H) + load webkuota
-│   ├── webkuota.js                # 🟩 TOKO WEB tanpa Telegram (login No. HP + password)
+│   ├── bot-ppob.js                # 🟩 BOT KE-3 (PPOB OkeConnect H2H) + load apkapi
+│   ├── apkapi.js                  # 🟩 backend JSON aplikasi TokoPulsa (/api/toko/*)
+│   ├── apk-fallback-seed.json     # 🟩 katalog darurat worker (dari databaseglobal.json)
 │   ├── seting.json                # token bot utama + OKEC_* (dipakai PPOB)
 │   ├── seting-buyer.js            # token bot buyer + APIQris
 │   ├── seting-ppob.js             # 🟩 token bot PPOB + gateway topup
@@ -125,14 +138,14 @@ Dana pembayaran APIQris TIDAK ditampung — langsung masuk QRIS merchant kamu.
 │   │   ├── menuppob.js            # 🟩 menu PPOB (tombol HUB disembunyikan di bot ke-3)
 │   │   ├── notipppob.js           # 🟩 notip channel PPOB
 │   │   ├── depositppob.js         # 🟩 topup PPOB (Casaku + fallback APIQris)
-│   │   ├── websaldo.js            # 🟩 kelola SALDO WEB toko webkuota dari bot (add/kurangi/riwayat)
+│   │   ├── websaldo.js            # 🟩 kelola SALDO WEB user web dari bot (add/kurangi/riwayat)
 │   │   ├── githubsync.js          # 🟩 sinkron databaseglobal.json ke repo GitHub
 │   │   ├── gmail.js / menugmail.js / notipgmail.js / setingedit*.js
 │   │   └── banner.js / tombol.js / blockquote.js / menutema.js
 │   ├── okeconnect.js              # H2H withdraw DANA (bot utama)
 │   └── banners-buyer/
 ├── shims/
-│   ├── worker-entry.js            # webhook 3 bot + /webhook/casaku + health + cron
+│   ├── worker-entry.js            # webhook 3 bot + /api/toko/* + /apk + health + cron
 │   ├── runtime.js                 # bootstrap DO + override env (termasuk PPOB_*)
 │   ├── better-sqlite3.js          # + 🟩 NAMESPACING ppob_ utk data-db/database.db
 │   ├── winston.js                 # 🟩 shim logger winston (dipakai ppob.js)

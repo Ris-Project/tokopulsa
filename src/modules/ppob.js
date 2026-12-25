@@ -3135,6 +3135,49 @@ global.ppobStartHandler = async (ctx) => {
             }
         }
     }
+    // 🟩 APK-TOKO (2026-12-25): deep-link dari APLIKASI TOKOPULSA —
+    //   tombol "Beli" di APK membuka t.me/<bot>?start=beli_<kode>.
+    //   Tampilkan kartu produk + tombol langsung ke alur beli bawaan
+    //   (callback prod:<id> → promptDestination — sama seperti di menu bot).
+    //   Return true = sudah dijawab (bot-ppob.js TIDAK menampilkan menu lagi).
+    if (parts.length > 1 && parts[1].startsWith('beli_')) {
+        const kode = parts[1].slice(5).trim();
+        try {
+            if (!kode) return true;
+            const prod = await dbGet(`SELECT p.id, p.code, p.name, p.cost, p.description, o.name AS op_name, o.category
+                FROM products p JOIN operators o ON p.operator_id = o.id
+                WHERE UPPER(p.code) = UPPER(?) LIMIT 1`, [kode]);
+            if (!prod) {
+                await ctx.reply(
+                    `❌ Produk dengan kode <code>${escapeHtml(kode)}</code> tidak ditemukan.\n\n💡 Produk mungkin sudah diganti admin — buka menu utama untuk daftar terbaru.`,
+                    { parse_mode: 'HTML' }
+                ).catch(() => {});
+                return true;
+            }
+            const hInfo = await hitungHarga(prod.cost, prod.category);
+            const hargaTxt = hInfo.pakaiPromo
+                ? `<s>${formatRupiah(hInfo.dasar)}</s> ${formatRupiah(hInfo.final)} 🏷️`
+                : formatRupiah(hInfo.final);
+            const kb = [
+                [PBTN('🛒 Beli Sekarang', `prod:${prod.id}`)],
+                [PBTN('🔙 Menu Utama', 'back_menu')],
+            ];
+            await ctx.reply(
+                `🛒 <b>DARI APLIKASI TOKOPULSA</b>\n\n` +
+                `📦 <b>${escapeHtml(prod.name)}</b>\n` +
+                `🏷️ Kode: <code>${escapeHtml(prod.code)}</code>\n` +
+                `🏪 Operator: ${escapeHtml(prod.op_name || '-')}\n` +
+                (prod.description ? `📝 ${escapeHtml(prod.description)}\n` : '') +
+                `💰 Harga: ${hargaTxt}\n\n` +
+                `👇 Tap tombol di bawah, lalu masukkan nomor tujuan.`,
+                { parse_mode: 'HTML', reply_markup: { inline_keyboard: kb }, disable_web_page_preview: true }
+            ).catch(() => {});
+            return true;
+        } catch (eBeli) {
+            console.error('[PPOB] start beli_ error:', (eBeli && eBeli.message) || eBeli);
+            return false; // gagal → biarkan menu utama tampil sebagai fallback
+        }
+    }
     return;
 };
 // 🟩 MERGE-3BOT: expose menu utama PPOB — dipakai /start & /menu di bot-ppob.js
@@ -3787,14 +3830,11 @@ Ketik <code>cancel</code> untuk batal.`, { reply_markup: { inline_keyboard: kb }
             // 🟩 WEB-SALDO: router kelola saldo toko web (webkuota) — HANYA admin
             //   (guard isAdmin sudah dilakukan di awal blok adm:)
             if (action === 'websaldo_menu') return WEB_SALDO_MOD.showWebsaldoMenu(ctx);
-            // 🟩 TEMA-WEB v1: router TEMA HALAMAN WEB (webkuota) — HANYA admin.
-            //   Panel 30 tema (10 polosan + 10 anime transparan + 10 cewek cantik
-            //   transparan) dari modules/temaweb.js via globalThis.__webkuotaTemaPanel.
+            // 🟩 TEMA-WEB DIHAPUS (2026-12-25): web toko tidak ada lagi —
+            //   panel tema web (temaweb) ikut dihapus. Web user yang menekan
+            //   sisa tombol lama mendapat pemberitahuan singkat.
             if (action === 'temaweb') {
-                try {
-                    if (typeof global.__webkuotaTemaPanel === 'function') return await global.__webkuotaTemaPanel(ctx);
-                } catch (eTW) { console.error('❌ [PPOB][TEMAWEB] Error:', (eTW && eTW.message) || eTW); }
-                return ctx.answerCbQuery('⚠️ Modul tema web belum siap — coba lagi sebentar.', { show_alert: true });
+                return ctx.answerCbQuery('🎨 Tema web dihapus — toko kini berupa aplikasi TokoPulsa.', { show_alert: true });
             }            if (action === 'websaldo_list' || action.startsWith('websaldo_list_')) { const pg = parseInt(action.split('_').pop(), 10) || 1; return WEB_SALDO_MOD.showWebsaldoUserList(ctx, pg); }
             if (action === 'websaldo_search') return WEB_SALDO_MOD.promptWebsaldoSearch(ctx);
             if (action.startsWith('websaldo_user_')) return WEB_SALDO_MOD.showWebsaldoUserDetail(ctx, parseInt(action.replace('websaldo_user_', ''), 10));

@@ -171,19 +171,16 @@ class BotDO {
         await handle(update);
         return json({ ok: true });
       }
-      // 🟩 WEBKUOTA: halaman toko web + API JSON (login tanpa Telegram).
-      //   Modul src/webkuota.js memasang globalThis.__WEBKUOTA_FETCH saat boot.
-      //   v-root: toko web dilayani di ROOT "/" dan "/api/*" -- bukan /webkuota.
-      //   Jalur /webkuota tetap hidup sebagai alias lama.
-      //   🟩 REQ-APK v3.1.1: "/apk" + "/download-apk" = unduh APK Tokopulsa.
-      //     TANPA ini request /apk jatuh ke fallback "unknown do route" ->
-      //     browser menyimpan JSON sbg "apk.json" (bukan file APK).
-      //   🟩 PWA-APP MODE (2026-12-11): manifest + service worker + ikon app
-      //     juga diteruskan ke webkuota — TANPA ini aset PWA jatuh ke fallback
-      //     JSON dan web tidak bisa di-install ke homescreen.
-      if (url.pathname === '/' || url.pathname.startsWith('/api/') || url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname === '/webkuota' || url.pathname.startsWith('/webkuota/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/manifest.json' || url.pathname === '/sw.js' || url.pathname === '/icon-192.png' || url.pathname === '/icon-512.png' || url.pathname === '/icon-512-maskable.png' || url.pathname === '/apple-touch-icon.png') {
-        if (typeof globalThis.__WEBKUOTA_FETCH !== 'function') return json({ ok: false, error: 'webkuota belum siap (boot belum selesai)' }, 503);
-        return await globalThis.__WEBKUOTA_FETCH(request, url);
+      // 🟩 APK-API: backend JSON utk APLIKASI TOKOPULSA (Android APK).
+      //   Web toko (webkuota) DIHAPUS permintaan pemilik 2026-12-25 — toko
+      //   kini berupa APK build otomatis (workflow build-apk.yml).
+      //   Modul src/apkapi.js memasang globalThis.__TOKOAPK_FETCH saat boot:
+      //     GET /api/toko/catalog  → katalog produk (harga jual server-side)
+      //     GET /api/toko/info     → info toko (nama, bot, channel)
+      //     GET /apk | /download-apk | / → redirect APK terbaru di Release
+      if (url.pathname === '/' || url.pathname === '/apk' || url.pathname === '/download-apk' || url.pathname.startsWith('/api/toko/')) {
+        if (typeof globalThis.__TOKOAPK_FETCH !== 'function') return json({ ok: false, error: 'apkapi belum siap (boot belum selesai)' }, 503);
+        return await globalThis.__TOKOAPK_FETCH(request, url);
       }
       // 🟩 MERGE-3BOT: push pembayaran (Casaku QRIS / APIQris) → modul PPOB
       if (url.pathname === '/casakupush') {
@@ -470,9 +467,8 @@ async function runTick(env, base) {
     gmail: globalThis.__CF_TICK_GMAIL,
     buyer: globalThis.__CF_TICK_BUYER,
     ppob: globalThis.__CF_TICK_PPOB,
-    // 🟩 WEBKUOTA: pemulih pesanan web (pembayaran diterima tapi H2H belum
-    //   selesai karena user menutup browser, invoice kedaluwarsa, dsb.)
-    webkuota: globalThis.__CF_TICK_WEBKUOTA,
+    // 🟩 WEBKUOTA DIHAPUS: pemulih pesanan web tidak ada lagi — toko kini
+    //   berupa APK; pembelian berjalan 100% di bot (alur bawaan PPOB).
     // 🗄️ GITHUB-SYNC: dump databaseglobal.json → repo GitHub (bila aktif;
     //   internal cek interval sendiri — push hanya saat isi DB berubah)
     githubsync: globalThis.__CF_TICK_GITHUBSYNC,
@@ -641,32 +637,20 @@ async function handleRequest(request, env, ctx) {
     } catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 500); }
   }
 
-  // 🟩 WEBKUOTA: teruskan halaman web & API ke Durable Object (public, tanpa secret).
-  //   v-root: ROOT "/" dan "/api/*" = toko web; /webkuota tetap alias lama.
-  //   🟩 REQ-APK v3.1.1: "/apk" + "/download-apk" ikut diteruskan (unduh APK).
-  //   🟩 PWA-APP MODE (2026-12-11): manifest + sw.js + ikon app ikut diteruskan
-  //     (level worker ini yang pertama menyaring — tanpa ini aset PWA jatuh ke
-  //     fallback JSON bawah dan web tak bisa di-install ke homescreen).
-  if (url.pathname === '/' || url.pathname.startsWith('/api/') || url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname === '/webkuota' || url.pathname.startsWith('/webkuota/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/manifest.json' || url.pathname === '/sw.js' || url.pathname === '/icon-192.png' || url.pathname === '/icon-512.png' || url.pathname === '/icon-512-maskable.png' || url.pathname === '/apple-touch-icon.png') {
-    // 🟡 [v9.87] WEB SELALU TERBUKA: kalau DO gagal (kuota/blokir platform,
-    //   respons ≥500 / transport error) → halaman status "MODE TERBATAS"
-    //   (HTTP 200) atau JSON degraded utk /api/* — bukan lagi error 502.
-    const isApi = url.pathname.startsWith('/api/');
+  // 🟩 APK-API: teruskan API katalog & /apk ke Durable Object (public, tanpa secret).
+  //   Web toko (webkuota) DIHAPUS — root "/" & /apk = unduh APK terbaru,
+  //   /api/toko/* = backend JSON aplikasi TokoPulsa.
+  if (url.pathname === '/' || url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname.startsWith('/api/toko/')) {
     try {
-      const bodyText = (request.method === 'GET' || request.method === 'HEAD') ? undefined : await request.text();
-      // 🟩 rev.8 (2026-12-11): teruskan origin ASLI (bukan base palsu https://do)
-      //   ke DO — webkuota kini membuat URL absolut yg benar (manifest
-      //   related_applications utk getInstalledRelatedApps) & request.url asli.
-      //   DO tidak melakukan routing ke host URL ini (in-process), jadi aman.
-      const resp = await doFetchSafe(stub, url.origin + url.pathname + url.search, { method: request.method, headers: request.headers, body: bodyText });
+      const resp = await doFetchSafe(stub, url.origin + url.pathname + url.search, { method: request.method, headers: request.headers, body: undefined });
       if (resp.status >= 500) {
-        console.warn('[web] DO gagal (status ' + resp.status + ') → sajikan halaman status mode terbatas ' + url.pathname);
-        return isApi ? fbResponseJson() : fbResponseHtml();
+        console.warn('[apk] DO gagal (status ' + resp.status + ') → fallback JSON degraded ' + url.pathname);
+        return fbResponseJson();
       }
       return new Response(resp.body, { status: resp.status, headers: resp.headers });
     } catch (e) {
-      console.warn('[web] DO transport error → halaman status mode terbatas ' + url.pathname + ':', (e && e.message) || e);
-      return isApi ? fbResponseJson() : fbResponseHtml();
+      console.warn('[apk] DO transport error → fallback JSON degraded ' + url.pathname + ':', (e && e.message) || e);
+      return fbResponseJson();
     }
   }
 
@@ -745,8 +729,8 @@ async function handleRequest(request, env, ctx) {
 
   return json({
     ok: true,
-    service: 'bot-gmail-buyer + ppob + webkuota (Cloudflare Workers, 3 bot + web store)',
-    hint: 'GET / (toko web) | GET /health | GET /setup?secret=... | POST /webhook/main | POST /webhook/buyer | POST /webhook/ppob | POST /webhook/casaku',
+    service: 'bot-gmail-buyer + ppob + apk-api (Cloudflare Workers, 3 bot + API aplikasi TokoPulsa)',
+    hint: 'GET /api/toko/catalog | GET /api/toko/info | GET /apk (unduh APK) | GET /health | GET /setup?secret=... | POST /webhook/main | POST /webhook/buyer | POST /webhook/ppob | POST /webhook/casaku',
   });
 }
 

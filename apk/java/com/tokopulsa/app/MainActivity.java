@@ -1,0 +1,927 @@
+package com.tokopulsa.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextWatcher;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StrikethroughSpan;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * APLIKASI TOKOPULSA (build otomatis via GitHub Actions — workflow build-apk.yml).
+ *
+ * Katalog toko pulsa/kuota/PLN/game/e-wallet dari bot PPOB (OkeConnect):
+ *   1) Saat aplikasi dibuka, katalog BAWAAN yang tertanam di APK
+ *      (assets/toko_default.json — dibuat scripts/gen_apk_catalog.py saat
+ *      build dari databaseglobal.json repo, harga jual final) langsung
+ *      dirender — TIDAK butuh internet.
+ *   2) Hasil pengambilan terakhir yang berhasil dicache (toko_cache_v1.json)
+ *      dan tampil saat offline.
+ *   3) OTOMATIS: saat online, katalog terbaru diambil dari server admin
+ *      (Worker Cloudflare /api/toko/catalog) tiap aplikasi dibuka + tiap
+ *      45 detik selama layar terbuka — TANPA perlu tap tombol Perbarui.
+ *      Harga dihitung server (markup admin + promo) — sama dengan bot.
+ *
+ * PEMBELIAN lewat Bot Telegram (fitur admin & pembayaran tetap di bot):
+ *   tombol "Beli" membuka t.me/<botPPOB>?start=beli_<kode> — bot langsung
+ *   menampilkan produknya dan meminta nomor tujuan, bayar QRIS/saldo.
+ *
+ * Catatan tata letak (permintaan pemilik): bar STATUS (total + notifikasi
+ * offline) ada DI ATAS daftar, bukan di bawah — supaya selalu terlihat.
+ */
+public class MainActivity extends Activity {
+
+    // Sumber katalog (dicoba berurutan). Param t= hanya cache-buster.
+    private static final String[][] SOURCES = {
+        {"https://tokopulsa.sanx.cloud/api/toko/catalog?t=", "TokoPulsa (server admin)"},
+        {"https://tokopulsa.jsiwjsushehsuwhabwhsus.workers.dev/api/toko/catalog?t=", "Tokopulsa (workers.dev)"},
+    };
+
+    private static final String ASSET_FILE = "toko_default.json";
+    private static final String CACHE_FILE = "toko_cache_v1.json";
+
+    // Tema navy-biru (senada aplikasi APTunnel milik pemilik)
+    private static final int C_BG = 0xFF0A0F1E;
+    private static final int C_PANEL = 0xE6121D32;
+    private static final int C_PANEL_STROKE = 0x4D3E7BFF;
+    private static final int C_TEXT = 0xFFF2F4F8;
+    private static final int C_DIM = 0xFF93A6C9;
+    private static final int C_ACCENT = 0xFF2E6BFF;
+    private static final int C_CYAN = 0xFF35CFF5;
+    private static final int C_ORANGE = 0xFFFFB74D;
+    private static final int C_PILL_BG = 0xE60C1730;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    private TextView statusView;
+    private TextView updatedView;
+    private ProgressBar progress;
+    private Button refreshButton;
+    private EditText searchBox;
+    private LinearLayout chipsRow;
+    private LinearLayout listContainer;
+    private TextView footerInfo;
+
+    // ---- data ----
+    private final List<Product> allProducts = new ArrayList<Product>();
+    private final List<String[]> categories = new ArrayList<String[]>(); // {code, label, count}
+    private String storeName = "TOKOPULSA";
+    private String botUsername = "TokoPulsax_bot";
+    private String botLink = "https://t.me/TokoPulsax_bot";
+    private String channel = "@TokoPulsaa";
+    private String apkUrl = "https://github.com/Ris-Project/tokopulsa/releases/latest/download/TokoPulsa.apk";
+    private String catalogUpdated = "";
+
+    private String selectedCategory = "";
+    private String query = "";
+    private int renderLimit = PAGE; // render bertahap biar ringan di katalog ribuan produk
+    private boolean hasLocal = false;
+
+    private static final int PAGE = 60;
+
+    private static final class Product {
+        String code;
+        String name;
+        String desc;
+        String operator;
+        String category;
+        long price;
+        long priceBase;
+        long promo;
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+
+        FrameLayout rootF = new FrameLayout(this);
+        rootF.setBackgroundColor(C_BG);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(14), dp(12), dp(14), dp(10));
+
+        // ==== header: logo toko | judul 2 warna | subjudul ====
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        int lrid = rid("store_logo");
+        if (lrid != 0) {
+            ImageView logo = new ImageView(this);
+            logo.setImageResource(lrid);
+            headerRow.addView(logo, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        }
+
+        LinearLayout headCol = new LinearLayout(this);
+        headCol.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams hclp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        hclp.leftMargin = dp(10);
+        headCol.setLayoutParams(hclp);
+
+        TextView title = new TextView(this);
+        SpannableString tt = new SpannableString("TokoPulsa");
+        tt.setSpan(new ForegroundColorSpan(C_TEXT), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        tt.setSpan(new ForegroundColorSpan(C_CYAN), 4, 9, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        title.setText(tt);
+        title.setTextSize(22f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setShadowLayer(16f, 0f, 0f, C_ACCENT);
+        headCol.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Pulsa \u2022 Kuota \u2022 PLN \u2022 Game \u2022 E-Wallet\nHarga terbaru otomatis \u2014 beli langsung via Bot Telegram.");
+        subtitle.setTextColor(C_DIM);
+        subtitle.setTextSize(12f);
+        headCol.addView(subtitle);
+
+        headerRow.addView(headCol);
+        root.addView(headerRow);
+
+        // ==== bar STATUS DI ATAS (total + notif) — jangan di bawah! ====
+        statusView = new TextView(this);
+        statusView.setTextColor(C_DIM);
+        statusView.setTextSize(12f);
+        statusView.setGravity(Gravity.CENTER);
+
+        LinearLayout statusPill = new LinearLayout(this);
+        statusPill.setOrientation(LinearLayout.HORIZONTAL);
+        statusPill.setGravity(Gravity.CENTER);
+        GradientDrawable stBg = new GradientDrawable();
+        stBg.setColor(C_PILL_BG);
+        stBg.setCornerRadius(dp(14));
+        stBg.setStroke(dp(1), 0x3D3E7BFF);
+        statusPill.setBackground(stBg);
+        statusPill.setPadding(dp(12), dp(7), dp(12), dp(7));
+        statusPill.addView(statusView, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stlp.topMargin = dp(10);
+        root.addView(statusPill, stlp);
+
+        // ==== tombol Perbarui (manual; auto-refresh tetap jalan sendiri) ====
+        refreshButton = new Button(this);
+        refreshButton.setText("Perbarui harga & produk");
+        refreshButton.setTextColor(Color.WHITE);
+        refreshButton.setTextSize(14f);
+        refreshButton.setAllCaps(false);
+        GradientDrawable rbBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{C_ACCENT, 0xFF4C9AFF});
+        rbBg.setCornerRadius(dp(14));
+        rbBg.setStroke(dp(1), 0x669FC6FF);
+        refreshButton.setBackground(rbBg);
+        refreshButton.setMinimumHeight(dp(46));
+        refreshButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                fetchCatalog(true);
+            }
+        });
+        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rblp.topMargin = dp(10);
+        root.addView(refreshButton, rblp);
+
+        // ==== bar info sumber/tanggal ====
+        updatedView = new TextView(this);
+        updatedView.setTextColor(C_DIM);
+        updatedView.setTextSize(11f);
+        updatedView.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout infoPill = new LinearLayout(this);
+        infoPill.setOrientation(LinearLayout.HORIZONTAL);
+        infoPill.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable ipBg = new GradientDrawable();
+        ipBg.setColor(C_PILL_BG);
+        ipBg.setCornerRadius(dp(16));
+        ipBg.setStroke(dp(1), C_PANEL_STROKE);
+        infoPill.setBackground(ipBg);
+        infoPill.setPadding(dp(12), dp(6), dp(12), dp(6));
+        infoPill.addView(updatedView, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams iplp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        iplp.topMargin = dp(8);
+        root.addView(infoPill, iplp);
+
+        // ==== pencarian ====
+        searchBox = new EditText(this);
+        searchBox.setHint("Cari produk / operator (mis. Telkomsel, Kuota, PLN)");
+        searchBox.setHintTextColor(C_DIM);
+        searchBox.setTextColor(C_TEXT);
+        searchBox.setTextSize(13f);
+        searchBox.setMaxLines(1);
+        searchBox.setSingleLine(true);
+        searchBox.setPadding(dp(12), dp(9), dp(12), dp(9));
+        GradientDrawable sbBg = new GradientDrawable();
+        sbBg.setColor(0xE60C1730);
+        sbBg.setCornerRadius(dp(12));
+        sbBg.setStroke(dp(1), C_PANEL_STROKE);
+        searchBox.setBackground(sbBg);
+        searchBox.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                query = s.toString().trim().toLowerCase();
+                renderLimit = PAGE;
+                renderList();
+            }
+        });
+        LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sblp.topMargin = dp(8);
+        root.addView(searchBox, sblp);
+
+        // ==== chip kategori (horizontal) ====
+        HorizontalScrollView chipsScroll = new HorizontalScrollView(this);
+        chipsScroll.setHorizontalScrollBarEnabled(false);
+        chipsRow = new LinearLayout(this);
+        chipsRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipsScroll.addView(chipsRow, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams cslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cslp.topMargin = dp(8);
+        root.addView(chipsScroll, cslp);
+
+        // ==== spinner (hanya tampil saat benar-benar mengambil data) ====
+        progress = new ProgressBar(this);
+        progress.setVisibility(View.GONE);
+        root.addView(progress, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(24)));
+
+        // ==== daftar produk ====
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(true);
+        listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+        listContainer.setPadding(0, dp(6), 0, dp(6));
+        scroll.addView(listContainer, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams sclp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        sclp.topMargin = dp(2);
+        root.addView(scroll, sclp);
+
+        // ==== footer: cara beli + tautan ====
+        footerInfo = new TextView(this);
+        footerInfo.setTextSize(11f);
+        footerInfo.setTextColor(C_DIM);
+        footerInfo.setGravity(Gravity.CENTER);
+        footerInfo.setPadding(dp(6), dp(4), dp(6), dp(2));
+        footerInfo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openBot("");
+            }
+        });
+        root.addView(footerInfo, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        rootF.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(rootF);
+
+        // LANGSUNG TAMPIL tanpa internet: katalog bawaan/cache
+        showLocalCatalog();
+
+        // OTOMATIS: cek katalog baru saat dibuka (dibatasi 15 detik antar coba)
+        autoRefreshMaybe();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        autoRefreshMaybe();
+        main.postDelayed(autoTick, 45000L);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        main.removeCallbacks(autoTick);
+    }
+
+    private final Runnable autoTick = new Runnable() {
+        @Override
+        public void run() {
+            autoRefreshMaybe();
+            main.postDelayed(this, 45000L);
+        }
+    };
+
+    private void autoRefreshMaybe() {
+        try {
+            SharedPreferences p = getSharedPreferences("tokopulsa", MODE_PRIVATE);
+            long last = p.getLong("last_attempt", 0L);
+            if (System.currentTimeMillis() - last > 15000L) {
+                fetchCatalog(false);
+            }
+        } catch (Throwable ignore) { }
+    }
+
+    private int dp(int v) {
+        float s = getResources().getDisplayMetrics().density;
+        return Math.round(v * s);
+    }
+
+    private int rid(String name) {
+        try {
+            return getResources().getIdentifier(name, "drawable", getPackageName());
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private static String rp(long v) {
+        String s = String.valueOf(v);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            b.append(s.charAt(i));
+            int rem = s.length() - 1 - i;
+            if (rem > 0 && rem % 3 == 0) b.append('.');
+        }
+        return "Rp " + b.toString();
+    }
+
+    // ---------- parsing katalog ----------
+
+    private boolean parseCatalog(String json) throws Exception {
+        JSONObject o = new JSONObject(json);
+        if (o.optJSONArray("products") == null) throw new Exception("katalog tidak valid");
+        JSONObject store = o.optJSONObject("store");
+        if (store != null) {
+            storeName = orDefault(store.optString("name", storeName), storeName);
+            botUsername = orDefault(store.optString("bot_username", botUsername), botUsername).replace("@", "");
+            botLink = orDefault(store.optString("bot_link", ""), "https://t.me/" + botUsername);
+            channel = orDefault(store.optString("channel", channel), channel);
+            apkUrl = orDefault(store.optString("apk_url", apkUrl), apkUrl);
+        }
+        catalogUpdated = o.optString("updated", "").trim();
+
+        categories.clear();
+        JSONArray cats = o.optJSONArray("categories");
+        if (cats != null) {
+            for (int i = 0; i < cats.length(); i++) {
+                JSONObject c = cats.optJSONObject(i);
+                if (c == null) continue;
+                categories.add(new String[]{
+                        c.optString("code", ""), c.optString("label", ""),
+                        String.valueOf(c.optInt("count", 0))});
+            }
+        }
+
+        allProducts.clear();
+        JSONArray arr = o.optJSONArray("products");
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject e = arr.optJSONObject(i);
+            if (e == null) continue;
+            Product p = new Product();
+            p.code = e.optString("code", "").trim();
+            p.name = e.optString("name", "").trim();
+            p.desc = e.optString("desc", "").trim();
+            p.operator = e.optString("operator", "").trim();
+            p.category = e.optString("category", "").trim();
+            p.price = e.optLong("price", 0);
+            p.priceBase = e.optLong("price_base", 0);
+            p.promo = e.optLong("promo", 0);
+            if (TextUtils.isEmpty(p.name)) continue;
+            allProducts.add(p);
+        }
+        return true;
+    }
+
+    private static String orDefault(String v, String def) {
+        return (v == null || v.trim().length() == 0) ? def : v.trim();
+    }
+
+    // ---------- daftar lokal (tanpa internet) ----------
+
+    private void showLocalCatalog() {
+        String cacheJson = readCache();
+        String assetJson = readAsset();
+        String json = null;
+        String source = null;
+        if (cacheJson != null && assetJson != null) {
+            long cacheAt = timestampOf(cacheJson);
+            long assetAt = timestampOf(assetJson);
+            json = (cacheAt >= assetAt) ? cacheJson : assetJson;
+            source = (cacheAt >= assetAt) ? "Tersimpan (offline)" : "Bawaan aplikasi (offline)";
+        } else if (cacheJson != null) {
+            json = cacheJson;
+            source = "Tersimpan (offline)";
+        } else if (assetJson != null) {
+            json = assetJson;
+            source = "Bawaan aplikasi (offline)";
+        }
+        try {
+            if (json != null) {
+                parseCatalog(json);
+                hasLocal = true;
+                statusView.setTextColor(C_DIM);
+                updatedView.setText("Sumber: " + source
+                        + (catalogUpdated.length() > 0 ? "  |  Data: " + catalogUpdated : ""));
+                renderChips();
+                renderList();
+            } else {
+                hasLocal = false;
+                statusView.setTextColor(C_ORANGE);
+                statusView.setText("Katalog bawaan tidak ditemukan. Tap Perbarui dengan koneksi internet.");
+            }
+        } catch (Throwable t) {
+            hasLocal = false;
+            statusView.setTextColor(C_ORANGE);
+            statusView.setText("Katalog tersimpan tidak valid — tap Perbarui saat online.");
+        }
+    }
+
+    /** Penanda kebaruan file katalog: pakai field updated/generated_at. */
+    private static long timestampOf(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            String u = o.optString("updated", "");
+            if (u.length() < 10) u = o.optString("generated_at", "");
+            // "2026-12-25T07:50:21.792Z" / "2026-12-25 07:50" → ambil digit saja
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < u.length() && b.length() < 14; i++) {
+                char c = u.charAt(i);
+                if (c >= '0' && c <= '9') b.append(c);
+            }
+            return b.length() > 0 ? Long.parseLong(b.toString()) : 0L;
+        } catch (Throwable t) {
+            return 0L;
+        }
+    }
+
+    private String readAsset() {
+        try {
+            InputStream in = getAssets().open(ASSET_FILE);
+            try {
+                String s = readAll(in);
+                new JSONObject(s);
+                return s;
+            } finally {
+                try { in.close(); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private String readCache() {
+        try {
+            File f = getFileStreamPath(CACHE_FILE);
+            if (!f.exists() || f.length() == 0) return null;
+            FileInputStream in = new FileInputStream(f);
+            try {
+                String s = readAll(in);
+                JSONObject o = new JSONObject(s);
+                if (o.optJSONArray("products") == null) return null;
+                return s;
+            } finally {
+                try { in.close(); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void saveCache(String json) {
+        try {
+            OutputStream os = openFileOutput(CACHE_FILE, MODE_PRIVATE);
+            try {
+                os.write(json.getBytes(StandardCharsets.UTF_8));
+            } finally {
+                try { os.close(); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable ignore) { }
+    }
+
+    private static String readAll(InputStream in) throws Exception {
+        BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        StringBuilder b = new StringBuilder();
+        try {
+            String line;
+            while ((line = r.readLine()) != null) b.append(line).append('\n');
+        } finally {
+            try { r.close(); } catch (Throwable ignore) { }
+        }
+        return b.toString();
+    }
+
+    // ---------- jaringan ----------
+
+    private void setBusy(boolean busy) {
+        progress.setVisibility(busy ? View.VISIBLE : View.GONE);
+        refreshButton.setEnabled(!busy);
+        refreshButton.setText(busy ? "Memuat..." : "Perbarui harga & produk");
+    }
+
+    private void fetchCatalog(final boolean manual) {
+        try {
+            getSharedPreferences("tokopulsa", MODE_PRIVATE)
+                    .edit().putLong("last_attempt", System.currentTimeMillis()).apply();
+        } catch (Throwable ignore) { }
+        setBusy(true);
+        statusView.setTextColor(C_DIM);
+        statusView.setText(manual ? "Mengambil katalog terbaru dari server..." : "Cek katalog terbaru...");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String err = null;
+                String body = null;
+                String sourceLabel = "";
+                for (int i = 0; i < SOURCES.length; i++) {
+                    try {
+                        String raw = httpGet(SOURCES[i][0] + System.currentTimeMillis());
+                        JSONObject test = new JSONObject(raw);
+                        if (test.optJSONArray("products") == null) throw new Exception("katalog tidak valid");
+                        body = raw;
+                        sourceLabel = SOURCES[i][1];
+                        break;
+                    } catch (Throwable t) {
+                        err = (t.getMessage() == null) ? t.getClass().getSimpleName() : t.getMessage();
+                    }
+                }
+                final String fBody = body;
+                final String fErr = err;
+                final String fSource = sourceLabel;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        setBusy(false);
+                        if (fErr != null && fBody == null) {
+                            statusView.setTextColor(C_ORANGE);
+                            if (hasLocal) {
+                                statusView.setText("Tidak ada koneksi internet \u2014 tetap menampilkan katalog tersimpan di bawah. Saat online, harga & produk baru muncul otomatis.");
+                            } else {
+                                statusView.setText("Gagal mengambil katalog (" + fErr + "). Cek koneksi internet lalu tap Perbarui.");
+                            }
+                            return;
+                        }
+                        try {
+                            parseCatalog(fBody);
+                            saveCache(fBody);
+                            hasLocal = true;
+                            statusView.setTextColor(C_DIM);
+                            updatedView.setText("Sumber: " + fSource
+                                    + (catalogUpdated.length() > 0 ? "  |  Data: " + catalogUpdated : ""));
+                            renderChips();
+                            renderLimit = PAGE;
+                            renderList();
+                            statusView.setText("Katalog diperbarui \u2014 total " + allProducts.size() + " produk aktif. Harga sudah termasuk markup & promo admin.");
+                        } catch (Throwable t) {
+                            String det = (t.getMessage() == null) ? t.getClass().getSimpleName() : t.getMessage();
+                            statusView.setTextColor(C_ORANGE);
+                            statusView.setText("Format katalog dari server tidak valid. Detail: " + det);
+                        }
+                    }
+                });
+            }
+        }, "tokopulsa-catalog").start();
+    }
+
+    private static String httpGet(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(12000);
+        c.setRequestProperty("Cache-Control", "no-cache");
+        c.setRequestProperty("Accept", "*/*");
+        c.setRequestProperty("User-Agent", "TokoPulsa-App");
+        int code = c.getResponseCode();
+        if (code != 200) throw new Exception("HTTP " + code);
+        BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
+        StringBuilder b = new StringBuilder();
+        try {
+            String line;
+            while ((line = r.readLine()) != null) b.append(line).append('\n');
+        } finally {
+            try { r.close(); } catch (Throwable ignore) { }
+        }
+        return b.toString();
+    }
+
+    // ---------- rendering ----------
+
+    private void renderChips() {
+        chipsRow.removeAllViews();
+        addChip("Semua" + (allProducts.size() > 0 ? " (" + allProducts.size() + ")" : ""), "");
+        for (String[] c : categories) {
+            String code = c[0];
+            if (countOf(code) == 0) continue;
+            addChip(c[1] + " (" + countOf(code) + ")", code);
+        }
+    }
+
+    private int countOf(String code) {
+        int n = 0;
+        for (Product p : allProducts) if (p.category.equals(code)) n++;
+        return n;
+    }
+
+    private void addChip(String label, final String code) {
+        boolean active = selectedCategory.equals(code);
+        TextView chip = new TextView(this);
+        chip.setText(label);
+        chip.setTextSize(12f);
+        chip.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        chip.setTextColor(active ? Color.WHITE : C_DIM);
+        chip.setPadding(dp(14), dp(7), dp(14), dp(7));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(16));
+        bg.setColor(active ? C_ACCENT : C_PILL_BG);
+        bg.setStroke(dp(1), active ? 0x669FC6FF : C_PANEL_STROKE);
+        chip.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(8);
+        chip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectedCategory = code;
+                renderLimit = PAGE;
+                renderChips();
+                renderList();
+            }
+        });
+        chipsRow.addView(chip, lp);
+    }
+
+    private List<Product> filtered() {
+        List<Product> out = new ArrayList<Product>();
+        for (Product p : allProducts) {
+            if (selectedCategory.length() > 0 && !p.category.equals(selectedCategory)) continue;
+            if (query.length() > 0) {
+                String hay = (p.name + " " + p.operator + " " + p.code + " " + p.desc).toLowerCase();
+                if (!hay.contains(query)) continue;
+            }
+            out.add(p);
+        }
+        return out;
+    }
+
+    private void renderList() {
+        renderList(false);
+    }
+
+    private void renderList(boolean appendMore) {
+        List<Product> list = filtered();
+        if (!appendMore) {
+            listContainer.removeAllViews();
+            renderLimit = PAGE;
+            if (list.isEmpty()) {
+                TextView empty = new TextView(this);
+                empty.setText(query.length() > 0
+                        ? ("Tidak ada produk cocok untuk \u201C" + query + "\u201D.")
+                        : "Belum ada produk di kategori ini.");
+                empty.setTextColor(C_DIM);
+                empty.setTextSize(14f);
+                empty.setGravity(Gravity.CENTER);
+                empty.setPadding(0, dp(24), 0, 0);
+                listContainer.addView(empty, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+        }
+        int start = appendMore ? Math.max(0, renderLimit - PAGE) : 0;
+        int end = Math.min(start + PAGE, list.size());
+        if (!appendMore) end = Math.min(renderLimit, list.size());
+        for (int i = start; i < end; i++) {
+            try {
+                listContainer.addView(buildRow(list.get(i)), new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            } catch (Throwable ignore) { /* kartu satu gagal → lanjut berikutnya */ }
+        }
+        if (end < list.size()) {
+            TextView more = new TextView(this);
+            more.setText("Tampilkan " + Math.min(PAGE, list.size() - end) + " lagi (" + (list.size() - end) + " tersisa)");
+            more.setTextColor(C_CYAN);
+            more.setTextSize(13f);
+            more.setTypeface(Typeface.DEFAULT_BOLD);
+            more.setGravity(Gravity.CENTER);
+            more.setPadding(0, dp(10), 0, dp(10));
+            more.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    renderLimit += PAGE;
+                    renderList(true);
+                }
+            });
+            listContainer.addView(more, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        int totalShown = end;
+        if (query.length() > 0 || selectedCategory.length() > 0) {
+            statusView.setTextColor(C_DIM);
+            statusView.setText("Total: " + totalShown + " dari " + allProducts.size()
+                    + " produk ditampilkan. Tombol Beli membuka bot resmi.");
+        }
+        footerInfo.setText("Beli: tap \u201CBeli\u201D \u2192 bot resmi @" + botUsername + " terbuka \u2192 masukkan nomor tujuan \u2192 bayar QRIS/saldo."
+                + "\nInfo & promo: " + channel + "  |  Tap teks ini untuk buka bot.");
+    }
+
+    private View buildRow(final Product p) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(13), dp(11), dp(13), dp(11));
+        GradientDrawable panel = new GradientDrawable();
+        panel.setColor(C_PANEL);
+        panel.setCornerRadius(dp(14));
+        panel.setStroke(dp(1), C_PANEL_STROKE);
+        row.setBackground(panel);
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+
+        // pill operator
+        TextView op = new TextView(this);
+        String opTxt = p.operator.length() > 0 ? p.operator : p.category;
+        op.setText(opTxt.length() > 18 ? opTxt.substring(0, 18) : opTxt);
+        op.setTextColor(C_TEXT);
+        op.setTextSize(11f);
+        op.setTypeface(Typeface.DEFAULT_BOLD);
+        op.setPadding(dp(9), dp(3), dp(9), dp(4));
+        GradientDrawable opBg = new GradientDrawable();
+        opBg.setCornerRadius(dp(10));
+        opBg.setColor(0x332E6BFF);
+        opBg.setStroke(dp(1), 0x553E7BFF);
+        op.setBackground(opBg);
+        head.addView(op, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView name = new TextView(this);
+        name.setText(p.name);
+        name.setTextColor(C_TEXT);
+        name.setTextSize(14f);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setMaxLines(2);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        nlp.leftMargin = dp(8);
+        name.setLayoutParams(nlp);
+        head.addView(name);
+        row.addView(head, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (p.desc.length() > 0 && !p.desc.equals(p.name)) {
+            TextView desc = new TextView(this);
+            desc.setText(p.desc);
+            desc.setTextColor(C_DIM);
+            desc.setTextSize(11f);
+            desc.setMaxLines(2);
+            desc.setEllipsize(TextUtils.TruncateAt.END);
+            desc.setPadding(0, dp(3), 0, 0);
+            row.addView(desc, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        // baris harga: final cyan bold + dasar coret bila promo
+        LinearLayout priceRow = new LinearLayout(this);
+        priceRow.setOrientation(LinearLayout.HORIZONTAL);
+        priceRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView price = new TextView(this);
+        price.setText(rp(p.price));
+        price.setTextColor(C_CYAN);
+        price.setTextSize(16f);
+        price.setTypeface(Typeface.DEFAULT_BOLD);
+        priceRow.addView(price, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (p.promo > 0 && p.priceBase > p.price) {
+            TextView base = new TextView(this);
+            SpannableString ss = new SpannableString(rp(p.priceBase));
+            ss.setSpan(new StrikethroughSpan(), 0, ss.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            base.setText(ss);
+            base.setTextColor(C_DIM);
+            base.setTextSize(12f);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.leftMargin = dp(8);
+            base.setLayoutParams(blp);
+            priceRow.addView(base);
+
+            TextView tag = new TextView(this);
+            tag.setText("Promo -" + rp(p.promo));
+            tag.setTextColor(C_ORANGE);
+            tag.setTextSize(11f);
+            tag.setTypeface(Typeface.DEFAULT_BOLD);
+            tag.setPadding(dp(8), dp(2), dp(8), dp(3));
+            GradientDrawable tBg = new GradientDrawable();
+            tBg.setCornerRadius(dp(9));
+            tBg.setColor(0x33FFB74D);
+            tag.setBackground(tBg);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.leftMargin = dp(8);
+            tag.setLayoutParams(tlp);
+            priceRow.addView(tag);
+        }
+        priceRow.setPadding(0, dp(5), 0, 0);
+        row.addView(priceRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // tombol BELI → deep-link bot
+        TextView beli = new TextView(this);
+        beli.setText("BELI \u2014 via Bot Telegram (@" + botUsername + ")");
+        beli.setTextColor(Color.WHITE);
+        beli.setTextSize(13f);
+        beli.setTypeface(Typeface.DEFAULT_BOLD);
+        beli.setGravity(Gravity.CENTER);
+        beli.setPadding(dp(10), dp(10), dp(10), dp(10));
+        GradientDrawable bBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{C_ACCENT, 0xFF4C9AFF});
+        bBg.setCornerRadius(dp(12));
+        bBg.setStroke(dp(1), 0x669FC6FF);
+        beli.setBackground(bBg);
+        LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp2.topMargin = dp(8);
+        beli.setLayoutParams(blp2);
+        beli.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openBot(p.code);
+            }
+        });
+        row.addView(beli);
+
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wlp.bottomMargin = dp(8);
+        wrap.setLayoutParams(wlp);
+        wrap.addView(row);
+        return wrap;
+    }
+
+    // ---------- aksi ----------
+
+    private void openBot(String productCode) {
+        try {
+            String url = botLink + (productCode.length() > 0 ? "?start=beli_" + productCode : "");
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            try {
+                // Telegram mungkin tidak terpasang → buka lewat browser
+                Intent w = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://t.me/" + botUsername
+                                + (productCode.length() > 0 ? "?start=beli_" + productCode : "")));
+                w.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(w);
+            } catch (Throwable t2) {
+                Toast.makeText(this, "Tidak ada aplikasi yang bisa membuka link bot.", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+}

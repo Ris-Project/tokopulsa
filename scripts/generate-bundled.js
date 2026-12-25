@@ -43,14 +43,15 @@ function walk(dir, baseRel, out) {
     return out;
 }
 
-// 🟩 v9.66 MODE DARURAT WEB: buat src/web-fallback-seed.json dari
+// 🟩 MODE DARURAT APK-API: buat src/apk-fallback-seed.json dari
 // databaseglobal.json di root repo (hanya tabel produk/operator/markup/
-// settings yang dibutuhkan jalur baca web — TIDAK ada data user/sesi/order).
-// Seed ini dipakai webkuota saat kuota tulis Durable Objects habis (Cloudflare
-// memblokir semua query, baca pun) — toko tetap bisa dibuka.
+// settings yang dibutuhkan jalur baca katalog — TIDAK ada data user/sesi/order).
+// Seed ini dipakai src/apkapi.js (backend aplikasi TokoPulsa) saat kuota
+// tulis Durable Objects habis (Cloudflare memblokir semua query, baca pun)
+// — katalog APK tetap bisa diambil. (dulu: web-fallback-seed.json webkuota)
 function buatSeedFallback() {
     const dumpFile = path.join(__dirname, '..', 'databaseglobal.json');
-    const outFile = path.join(SRC_DIR, 'web-fallback-seed.json');
+    const outFile = path.join(SRC_DIR, 'apk-fallback-seed.json');
     if (!fs.existsSync(dumpFile)) {
         try { if (fs.existsSync(outFile)) fs.unlinkSync(outFile); } catch (e) {}
         console.log('ℹ️  databaseglobal.json tidak ada — seed fallback dilewati.');
@@ -61,7 +62,7 @@ function buatSeedFallback() {
         const t = (j && j.tables) || {};
         const ambil = (nama) => Array.isArray(t[nama]) ? t[nama] : [];
         const ringkas = {
-            format: 'web-fallback-seed',
+            format: 'apk-fallback-seed',
             exported_at: j.exported_at || new Date().toISOString(),
             tables: {
                 ppob_products: ambil('ppob_products').map(p => ({ id: p.id, operator_id: p.operator_id, code: p.code, name: p.name, cost: p.cost, description: p.description, category: p.category, is_hidden: p.is_hidden })),
@@ -71,7 +72,7 @@ function buatSeedFallback() {
             },
         };
         fs.writeFileSync(outFile, JSON.stringify(ringkas));
-        console.log('✅ src/web-fallback-seed.json dibuat dari databaseglobal.json (' + ringkas.tables.ppob_products.length + ' produk, exported ' + j.exported_at + ')');
+        console.log('✅ src/apk-fallback-seed.json dibuat dari databaseglobal.json (' + ringkas.tables.ppob_products.length + ' produk, exported ' + j.exported_at + ')');
     } catch (e) {
         console.warn('⚠️  seed fallback gagal dibuat (dilewati):', e.message);
     }
