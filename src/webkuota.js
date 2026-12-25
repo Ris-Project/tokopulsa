@@ -3872,12 +3872,12 @@ function renderInfo(){
      (info baru otomatis menggantikan info lama). Kartu "Produk Gangguan"
      DIHAPUS — semua produk normal & bisa dibeli. */
   h+='<div id="infoFeed" class="card"><div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span class="spin"></span><span class="mut">Memuat informasi...</span></div></div>';
-  /* 🟩 REQ-OWNER (2026-12-11 rev.5): kartu INSTALL APP tanpa deskripsi/panduan
-     — tombol "📲 Install aplikasi tokopulsa" HANYA tampil di WEB (browser).
-     Di DALAM APLIKASI (standalone) kartu tetap UTUH: tombol hilang otomatis &
-     diganti status hijau "✅ Aplikasi sudah terpasang" (#instStatus, awalnya
-     display:none — dikendalikan updInstCard()). Logika di blok JS INSTALL APP. */
-  h+='<div class="card" id="instCard"><button class="btn" id="instBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png?v=17" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button><p id="instStatus" style="display:none;margin:4px 0 0;font-size:13px;font-weight:700;color:#0e9d58;text-align:center;letter-spacing:.2px">✅ Aplikasi sudah terpasang</p></div>';
+  /* 🟩 HIDE-INSTALL (2026-12-25, REQ-OWNER: "sembunyikan install aplikasi
+     tokopulsa di bagian ini, dan di APK sembunyikan aplikasi terpasang") —
+     kartu INSTALL APP DIHAPUS dari tab Info: tombol hijau "📲 Install
+     aplikasi tokopulsa" (web/browser) & status "✅ Aplikasi sudah terpasang"
+     (di APK) TIDAK DITAMPILKAN LAGI di mana pun. Fungsi updInstCard()
+     dibiarkan (aman no-op) karena kartunya tidak lagi dirender. */
   /* 🟩 REQ-OWNER (2026-12-03 v3.7): kartu "Cara Order" (4 langkah),
      "Metode Pembayaran" dan "Ketentuan" DIHAPUS dari tab Info atas permintaan
      owner — tab Info kini: Informasi Terbaru + Aplikasi + Butuh Bantuan? (CS). */
@@ -3895,7 +3895,6 @@ function renderInfo(){
   h+='<div class="card"><h2>Butuh Bantuan?</h2><p class="mut">Ada kendala order, pembayaran, atau garansi? CS online setiap hari — chat langsung dari web atau lewat WhatsApp.</p><button class="btn" onclick="openCsChat()">💬 Live Chat CS (Web)</button><a class="btn ghost" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30);text-decoration:none" href="https://wa.me/6285888801241" onclick="this.href=csWaLink()" target="_blank" rel="noopener">💬 Hubungi CS via WhatsApp</a><a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9E5xuElagoMgEjRo02" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a></div>';
   $('main').innerHTML=h;
   loadInfoFeed();
-  updInstCard();
   window.scrollTo(0,0);
 }
 /* ---------- 🟩 REQ-OWNER (2026-12-04 v10): TAB CHANNEL INFO ----------
