@@ -337,9 +337,37 @@ bot.command('ppob', async (ctx) => {
     } catch (e) { console.error('❌ [PPOB][CMD] Error:', (e && e.message) || e); }
 });
 
-// 🟩 WEBKUOTA DIHAPUS (2026-12-25): perintah /namatoko & /temaweb ikut
-//   dihapus — toko web tidak ada lagi, toko kini berupa APK TokoPulsa
-//   (backend JSON: src/apkapi.js). Panel admin tetap penuh di bot.
+// 🟩 WEBKUOTA (DIPULIHKAN 2026-12-25): toko web kembali sebagai mesin
+//   pembelian & top up DI DALAM APK TokoPulsa (WebView) — /namatoko &
+//   /temaweb ikut diaktifkan kembali.
+
+// 🟩 WEBKUOTA: /namatoko — ganti nama toko WEB tanpa deploy ulang (admin saja).
+//   WAJIB didaftarkan SEBELUM require('./modules/ppob') supaya tidak ditelan
+//   handler bot.on('text') milik modul PPOB (pola sama dengan /start & /menu).
+//   Implementasi ada di webkuota.js → globalThis.__webkuotaSetStoreName.
+bot.command('namatoko', async (ctx) => {
+    try {
+        if (!ctx.from || !adminIds.includes(ctx.from.id)) return; // hanya admin, diam saja
+        if (typeof global.__webkuotaSetStoreName === 'function') return await global.__webkuotaSetStoreName(ctx);
+        return await ctx.reply('⚠️ Modul webkuota belum siap, coba lagi sebentar.');
+    } catch (e) { console.error('❌ [PPOB][NAMATOKO] Error:', (e && e.message) || e); }
+});
+
+// 🟩 TEMA-WEB v1: /temaweb — ganti TEMA TAMPILAN HALAMAN WEB toko (admin saja).
+//   30 tema: 10 polosan + 10 anime transparan + 10 cewek cantik transparan.
+//   • /temaweb          → buka panel tema (3 kategori, preview, terapkan)
+//   Tema tersimpan permanen di bot_settings (key 'webkuota_tema') dan
+//   berlaku saat halaman web dibuka/refresh — TANPA deploy ulang.
+//   WAJIB didaftarkan SEBELUM require('./modules/ppob') (pola /namatoko —
+//   anti ditelan handler bot.on('text') milik modul PPOB).
+//   Implementasi ada di modules/temaweb.js → globalThis.__webkuotaTemaPanel.
+bot.command('temaweb', async (ctx) => {
+    try {
+        if (!ctx.from || !adminIds.includes(ctx.from.id)) return; // hanya admin, diam saja
+        if (typeof global.__webkuotaTemaPanel === 'function') return await global.__webkuotaTemaPanel(ctx);
+        return await ctx.reply('⚠️ Modul tema web belum siap, coba lagi sebentar.');
+    } catch (e) { console.error('❌ [PPOB][TEMAWEB] Error:', (e && e.message) || e); }
+});
 
 // 🟩 WEB-SALDO: /websaldo — kelola SALDO WEB user web dari bot (admin saja).
 //   • /websaldo                          → buka menu saldo web
@@ -415,17 +443,33 @@ bot.command('uptime', async (ctx) => {
 // instance `bot` di atas + global.ppobInit / ppobStartHandler / dsb.
 require('./modules/ppob')(CTX);
 
-// 🟩 APK-API: BACKEND JSON APLIKASI TOKOPULSA (pengganti webkuota).
+// 🟩 APK-API: BACKEND JSON APLIKASI TOKOPULSA (katalog offline APK).
 //   - GET /api/toko/catalog : katalog produk utk APK (harga jual server-side
 //     rumus sama dgn bot: markup + promo)
-//   - GET /api/toko/info    : info toko (nama, bot PPOB utk tombol Beli, channel)
-//   - GET /apk | /          : redirect APK terbaru (GitHub Release, build otomatis)
+//   - GET /api/toko/info    : info toko (nama, bot PPOB, channel)
+//   - GET /apk | /download-apk : redirect APK terbaru (GitHub Release)
 //   Dipanggil SETELAH modul PPOB supaya database & config sudah siap.
 //   Kegagalan load apkapi TIDAK boleh mematikan bot PPOB.
 try {
     require('./apkapi')(CTX);
 } catch (eAK) {
     console.error('⚠️ [PPOB] apkapi.js gagal dimuat (bot PPOB tetap jalan normal):', (eAK && eAK.message) || eAK);
+}
+
+// 🟩 WEBKUOTA (DIPULIHKAN 2026-12-25): TOKO WEB — mesin PEMBELIAN & TOP UP
+//   DI DALAM APK TokoPulsa (MainActivity menampilkan halaman web ini di
+//   WebView dgn UA TokoPulsaAPK; tombol Beli/Top Up di APK membuka halaman
+//   ini, BUKAN bot Telegram) + tetap bisa dibuka di browser.
+//   - Cloudflare Workers : halaman dilayani DO di ROOT "/" & "/api/*"
+//     (globalThis.__WEBKUOTA_FETCH dipasang otomatis oleh modul ini).
+//   - Panel / VPS        : server HTTP sendiri di port WEBKUOTA_PORT
+//     (default 50124) — http://<ip>:50124/
+//   Dipanggil SETELAH modul PPOB supaya database & config sudah siap.
+//   Kegagalan load webkuota TIDAK boleh mematikan bot PPOB.
+try {
+    require('./webkuota')(CTX);
+} catch (eWK) {
+    console.error('⚠️ [PPOB] webkuota.js gagal dimuat (bot PPOB tetap jalan normal):', (eWK && eWK.message) || eWK);
 }
 
 // 🗄️ DATABASE GLOBAL KE GITHUB: seluruh isi database (bot Gmail + buyer +

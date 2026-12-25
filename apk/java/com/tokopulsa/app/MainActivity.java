@@ -1,6 +1,7 @@
 package com.tokopulsa.app;
 
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -8,6 +9,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -21,6 +23,15 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.DownloadListener;
+import android.webkit.URLUtil;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -62,9 +73,13 @@ import java.util.List;
  *      45 detik selama layar terbuka — TANPA perlu tap tombol Perbarui.
  *      Harga dihitung server (markup admin + promo) — sama dengan bot.
  *
- * PEMBELIAN lewat Bot Telegram (fitur admin & pembayaran tetap di bot):
- *   tombol "Beli" membuka t.me/<botPPOB>?start=beli_<kode> — bot langsung
- *   menampilkan produknya dan meminta nomor tujuan, bayar QRIS/saldo.
+ * PEMBELIAN & TOP UP langsung DI DALAM APLIKASI — tampilan WEB (2026-12-25):
+ *   layar utama adalah HALAMAN TOKO WEB (webkuota) di dalam WebView:
+ *   login/daftar pakai No. HP, beli produk (bayar SALDO / QRIS), top up
+ *   saldo QRIS, riwayat transaksi — SEMUA seperti di web, TANPA bot
+ *   Telegram (permintaan pemilik). Halaman mengenali aplikasi lewat
+ *   User-Agent "TokoPulsaAPK" + deep-link ?beli=<kode> / ?topup=1 / ?tab=N.
+ *   Tombol "Beli" di katalog bawah membuka halaman beli web (?beli=<kode>).
  *
  * Catatan tata letak (permintaan pemilik): bar STATUS (total + notifikasi
  * offline) ada DI ATAS daftar, bukan di bawah — supaya selalu terlihat.
@@ -107,7 +122,6 @@ public class MainActivity extends Activity {
     private final List<String[]> categories = new ArrayList<String[]>(); // {code, label, count}
     private String storeName = "TOKOPULSA";
     private String botUsername = "TokoPulsax_bot";
-    private String botLink = "https://t.me/TokoPulsax_bot";
     private String channel = "@TokoPulsaa";
     private String apkUrl = "https://github.com/Ris-Project/tokopulsa/releases/latest/download/TokoPulsa.apk";
     private String catalogUpdated = "";
@@ -116,6 +130,21 @@ public class MainActivity extends Activity {
     private String query = "";
     private int renderLimit = PAGE; // render bertahap biar ringan di katalog ribuan produk
     private boolean hasLocal = false;
+
+    // ==== 🟩 WEB-SHELL: toko web DI DALAM aplikasi (layar utama) ====
+    private static final String STORE_HOME = "https://tokopulsa.sanx.cloud/";
+    private static final String STORE_HOME_ALT = "https://tokopulsa.jsiwjsushehsuwhabwhsus.workers.dev/";
+    private WebView webView;
+    private FrameLayout webLayer;
+    private LinearLayout webOverlay;
+    private TextView webSplash;
+    private LinearLayout webErrBox;
+    private TextView webErrDesc;
+    private boolean webLayerOn = false;
+    private boolean webLoadFailed = false;
+    private boolean triedAlt = false;
+    private String mainNavUrl = null;
+    private String currentStoreUrl = null;
 
     private static final int PAGE = 60;
 
@@ -172,7 +201,7 @@ public class MainActivity extends Activity {
         headCol.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Pulsa \u2022 Kuota \u2022 PLN \u2022 Game \u2022 E-Wallet\nHarga terbaru otomatis \u2014 beli langsung via Bot Telegram.");
+        subtitle.setText("Pulsa \u2022 Kuota \u2022 PLN \u2022 Game \u2022 E-Wallet\nBeli & top up saldo langsung di aplikasi \u2014 tanpa bot.");
         subtitle.setTextColor(C_DIM);
         subtitle.setTextSize(12f);
         headCol.addView(subtitle);
@@ -225,6 +254,29 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rblp.topMargin = dp(10);
         root.addView(refreshButton, rblp);
+
+        // ==== 🟩 tombol TOP UP SALDO → halaman web (QRIS) di dalam aplikasi ====
+        Button topupBtn = new Button(this);
+        topupBtn.setText("Top Up Saldo (QRIS)");
+        topupBtn.setTextColor(C_CYAN);
+        topupBtn.setTextSize(14f);
+        topupBtn.setAllCaps(false);
+        GradientDrawable tbBg = new GradientDrawable();
+        tbBg.setColor(C_PANEL);
+        tbBg.setCornerRadius(dp(14));
+        tbBg.setStroke(dp(1), 0x6635CFF5);
+        topupBtn.setBackground(tbBg);
+        topupBtn.setMinimumHeight(dp(46));
+        topupBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                loadStore(STORE_HOME + "?topup=1");
+            }
+        });
+        LinearLayout.LayoutParams tblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tblp.topMargin = dp(8);
+        root.addView(topupBtn, tblp);
 
         // ==== bar info sumber/tanggal ====
         updatedView = new TextView(this);
@@ -315,7 +367,7 @@ public class MainActivity extends Activity {
         footerInfo.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openBot("");
+                loadStore(STORE_HOME);
             }
         });
         root.addView(footerInfo, new LinearLayout.LayoutParams(
@@ -323,13 +375,22 @@ public class MainActivity extends Activity {
 
         rootF.addView(root, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // ==== 🟩 WEB-SHELL: layer toko web (WebView) DI ATAS katalog —
+        //      layar utama = halaman web; katalog native = darurat offline ====
+        buildWebLayer();
+        rootF.addView(webLayer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(rootF);
 
-        // LANGSUNG TAMPIL tanpa internet: katalog bawaan/cache
+        // LANGSUNG TAMPIL tanpa internet: katalog bawaan/cache (fallback)
         showLocalCatalog();
 
         // OTOMATIS: cek katalog baru saat dibuka (dibatasi 15 detik antar coba)
         autoRefreshMaybe();
+
+        // 🟩 BUKA TOKO WEB (layar utama): login, beli, top up — seperti di web
+        loadStore(STORE_HOME);
     }
 
     @Override
@@ -337,12 +398,26 @@ public class MainActivity extends Activity {
         super.onResume();
         autoRefreshMaybe();
         main.postDelayed(autoTick, 45000L);
+        if (webView != null) { try { webView.onResume(); } catch (Throwable ignore) { } }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         main.removeCallbacks(autoTick);
+        if (webView != null) { try { webView.onPause(); } catch (Throwable ignore) { } }
+        try { CookieManager.getInstance().flush(); } catch (Throwable ignore) { }
+    }
+
+    @Override
+    public void onBackPressed() {
+        // tombol back: di dalam toko web → mundur satu halaman web dulu
+        if (webLayerOn && webView != null) {
+            try {
+                if (webView.canGoBack()) { webView.goBack(); return; }
+            } catch (Throwable ignore) { }
+        }
+        super.onBackPressed();
     }
 
     private final Runnable autoTick = new Runnable() {
@@ -396,7 +471,6 @@ public class MainActivity extends Activity {
         if (store != null) {
             storeName = orDefault(store.optString("name", storeName), storeName);
             botUsername = orDefault(store.optString("bot_username", botUsername), botUsername).replace("@", "");
-            botLink = orDefault(store.optString("bot_link", ""), "https://t.me/" + botUsername);
             channel = orDefault(store.optString("channel", channel), channel);
             apkUrl = orDefault(store.optString("apk_url", apkUrl), apkUrl);
         }
@@ -756,10 +830,10 @@ public class MainActivity extends Activity {
         if (query.length() > 0 || selectedCategory.length() > 0) {
             statusView.setTextColor(C_DIM);
             statusView.setText("Total: " + totalShown + " dari " + allProducts.size()
-                    + " produk ditampilkan. Tombol Beli membuka bot resmi.");
+                    + " produk ditampilkan. Tombol Beli membuka halaman beli toko.");
         }
-        footerInfo.setText("Beli: tap \u201CBeli\u201D \u2192 bot resmi @" + botUsername + " terbuka \u2192 masukkan nomor tujuan \u2192 bayar QRIS/saldo."
-                + "\nInfo & promo: " + channel + "  |  Tap teks ini untuk buka bot.");
+        footerInfo.setText("Beli: tap \u201CBeli\u201D \u2192 halaman beli toko terbuka di aplikasi \u2192 masukkan nomor tujuan \u2192 bayar pakai saldo / QRIS."
+                + "\nInfo & promo: " + channel + "  |  Tap teks ini untuk buka toko.");
     }
 
     private View buildRow(final Product p) {
@@ -867,9 +941,9 @@ public class MainActivity extends Activity {
         row.addView(priceRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // tombol BELI → deep-link bot
+        // tombol BELI → buka halaman web toko DI DALAM aplikasi (bukan bot)
         TextView beli = new TextView(this);
-        beli.setText("BELI \u2014 via Bot Telegram (@" + botUsername + ")");
+        beli.setText("BELI \u2014 langsung di aplikasi (saldo / QRIS)");
         beli.setTextColor(Color.WHITE);
         beli.setTextSize(13f);
         beli.setTypeface(Typeface.DEFAULT_BOLD);
@@ -888,7 +962,7 @@ public class MainActivity extends Activity {
         beli.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openBot(p.code);
+                openBuyInStore(p.code);
             }
         });
         row.addView(beli);
@@ -903,25 +977,265 @@ public class MainActivity extends Activity {
         return wrap;
     }
 
-    // ---------- aksi ----------
+    // ---------- 🟩 WEB-SHELL: toko web di dalam aplikasi ----------
 
-    private void openBot(String productCode) {
+    // Membangun layer WebView full-screen: layar utama = halaman TOKO WEB
+    // (login, beli saldo/QRIS, top up, riwayat — persis seperti di web).
+    private void buildWebLayer() {
+        webLayer = new FrameLayout(this);
+        webLayer.setBackgroundColor(C_BG);
+
+        webView = new WebView(this);
+        WebSettings ws = webView.getSettings();
         try {
-            String url = botLink + (productCode.length() > 0 ? "?start=beli_" + productCode : "");
+            // Penanda APK: halaman web mengenali aplikasi lewat UA ini —
+            // isStandalone() webkuota.js → true (mode app penuh, gerbang
+            // Masuk/Daftar, bukan gerbang install PWA).
+            ws.setUserAgentString(WebSettings.getDefaultUserAgent(this) + " TokoPulsaAPK/1.0");
+        } catch (Throwable ignore) { }
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setDatabaseEnabled(true);
+        ws.setLoadWithOverviewMode(true);
+        ws.setUseWideViewPort(true);
+        ws.setSupportZoom(false);
+        ws.setBuiltInZoomControls(false);
+        ws.setMediaPlaybackRequiresUserGesture(false);
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            cm.setAcceptCookie(true);
+            cm.acceptThirdPartyCookies(webView, true);
+        } catch (Throwable ignore) { }
+        webView.setBackgroundColor(C_BG);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url == null) return false;
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    String host = Uri.parse(url).getHost();
+                    if (host != null && (host.equals("tokopulsa.sanx.cloud")
+                            || host.equals("tokopulsa.jsiwjsushehsuwhabwhsus.workers.dev"))) {
+                        return false; // halaman toko → tetap di dalam aplikasi
+                    }
+                    openExternal(url); // t.me / wa.me / github.com → aplikasi luar
+                    return true;
+                }
+                if (url.startsWith("mailto:") || url.startsWith("tel:") || url.startsWith("intent://")) {
+                    openExternal(url);
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                mainNavUrl = url;      // URL utama terakhir (utk bedakan error sub-resource)
+                webLoadFailed = false;
+                super.onPageStarted(view, url, favicon);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!webLoadFailed && webOverlay != null) webOverlay.setVisibility(View.GONE);
+                super.onPageFinished(view, url);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                // hanya kegagalan HALAMAN UTAMA — gambar/API gagal tidak menutup toko
+                if (failingUrl != null && mainNavUrl != null && failingUrl.length() > 0
+                        && !failingUrl.equals(mainNavUrl) && !failingUrl.startsWith(mainNavUrl)) {
+                    super.onReceivedError(view, errorCode, description, failingUrl);
+                    return;
+                }
+                webLoadFailed = true;
+                handleWebFail(description);
+                super.onReceivedError(view, errorCode, description, failingUrl);
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                try {
+                    if (request != null && request.isForMainFrame()) {
+                        webLoadFailed = true;
+                        handleWebFail("HTTP " + response.getStatusCode());
+                    }
+                } catch (Throwable ignore) { }
+                super.onReceivedHttpError(view, request, response);
+            }
+        });
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String ua, String cd, String mime, long len) {
+                // unduhan QRIS dari halaman web → DownloadManager (folder Download)
+                try {
+                    DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                    req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    String name = URLUtil.guessFileName(url, cd, mime);
+                    req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+                    if (mime != null && mime.length() > 0) req.setMimeType(mime);
+                    DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    if (dm != null) {
+                        dm.enqueue(req);
+                        Toast.makeText(MainActivity.this, "Mengunduh " + name + " ...", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                } catch (Throwable ignore) { }
+                openExternal(url);
+            }
+        });
+
+        // ==== overlay: splash membuka toko / pesan gagal koneksi ====
+        webOverlay = new LinearLayout(this);
+        webOverlay.setOrientation(LinearLayout.VERTICAL);
+        webOverlay.setGravity(Gravity.CENTER);
+        webOverlay.setBackgroundColor(C_BG);
+        webOverlay.setPadding(dp(24), dp(24), dp(24), dp(24));
+
+        webSplash = new TextView(this);
+        webSplash.setText("Membuka toko...");
+        webSplash.setTextColor(C_DIM);
+        webSplash.setTextSize(14f);
+        webSplash.setGravity(Gravity.CENTER);
+        webOverlay.addView(webSplash);
+
+        webErrBox = new LinearLayout(this);
+        webErrBox.setOrientation(LinearLayout.VERTICAL);
+        webErrBox.setGravity(Gravity.CENTER);
+        TextView errTitle = new TextView(this);
+        errTitle.setText("Tidak bisa menyambung ke server toko");
+        errTitle.setTextColor(C_TEXT);
+        errTitle.setTextSize(16f);
+        errTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        errTitle.setGravity(Gravity.CENTER);
+        webErrBox.addView(errTitle);
+        webErrDesc = new TextView(this);
+        webErrDesc.setText("Cek koneksi internet Anda lalu coba lagi.\nKatalog produk tetap bisa dilihat offline.");
+        webErrDesc.setTextColor(C_DIM);
+        webErrDesc.setTextSize(13f);
+        webErrDesc.setGravity(Gravity.CENTER);
+        webErrDesc.setPadding(0, dp(8), 0, dp(4));
+        webErrBox.addView(webErrDesc);
+
+        Button retry = new Button(this);
+        retry.setText("Coba Lagi");
+        retry.setTextColor(Color.WHITE);
+        retry.setTextSize(14f);
+        retry.setAllCaps(false);
+        GradientDrawable rbg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{C_ACCENT, 0xFF4C9AFF});
+        rbg.setCornerRadius(dp(14));
+        retry.setBackground(rbg);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(16);
+        retry.setLayoutParams(rlp);
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                loadStore(currentStoreUrl != null ? currentStoreUrl : STORE_HOME);
+            }
+        });
+        webErrBox.addView(retry);
+
+        Button katalog = new Button(this);
+        katalog.setText("Lihat Katalog Offline");
+        katalog.setTextColor(C_CYAN);
+        katalog.setTextSize(14f);
+        katalog.setAllCaps(false);
+        GradientDrawable kbg = new GradientDrawable();
+        kbg.setColor(C_PANEL);
+        kbg.setCornerRadius(dp(14));
+        kbg.setStroke(dp(1), 0x6635CFF5);
+        katalog.setBackground(kbg);
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        klp.topMargin = dp(10);
+        katalog.setLayoutParams(klp);
+        katalog.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCatalogLayer();
+            }
+        });
+        webErrBox.addView(katalog);
+        webErrBox.setVisibility(View.GONE);
+        webOverlay.addView(webErrBox);
+
+        webLayer.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        webLayer.addView(webOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    // Muat URL toko web di WebView (dengan splash + fallback server cadangan)
+    private void loadStore(String url) {
+        try {
+            currentStoreUrl = url;
+            mainNavUrl = url;
+            if (url.startsWith(STORE_HOME)) triedAlt = false;
+            webLoadFailed = false;
+            if (webSplash != null) {
+                webSplash.setText("Membuka toko...");
+                webSplash.setVisibility(View.VISIBLE);
+            }
+            if (webErrBox != null) webErrBox.setVisibility(View.GONE);
+            if (webOverlay != null) webOverlay.setVisibility(View.VISIBLE);
+            showWebLayer();
+            webView.loadUrl(url);
+        } catch (Throwable t) {
+            handleWebFail(null);
+        }
+    }
+
+    private void handleWebFail(String why) {
+        // server utama gagal & cadangan belum dicoba → pindah otomatis
+        if (!triedAlt && currentStoreUrl != null && currentStoreUrl.startsWith(STORE_HOME)) {
+            triedAlt = true;
+            String rest = currentStoreUrl.length() > STORE_HOME.length()
+                    ? currentStoreUrl.substring(STORE_HOME.length()) : "";
+            loadStore(STORE_HOME_ALT + rest);
+            return;
+        }
+        if (webSplash != null) webSplash.setVisibility(View.GONE);
+        if (webErrDesc != null) {
+            webErrDesc.setText((why != null && why.length() > 0 ? why + "\n" : "")
+                    + "Cek koneksi internet Anda lalu coba lagi.\nKatalog produk tetap bisa dilihat offline.");
+        }
+        if (webErrBox != null) webErrBox.setVisibility(View.VISIBLE);
+        if (webOverlay != null) webOverlay.setVisibility(View.VISIBLE);
+    }
+
+    private void showWebLayer() {
+        if (webLayer == null) return;
+        webLayer.setVisibility(View.VISIBLE);
+        webLayerOn = true;
+    }
+
+    private void showCatalogLayer() {
+        if (webLayer == null) return;
+        webLayer.setVisibility(View.GONE);
+        webLayerOn = false;
+        try { webView.onPause(); } catch (Throwable ignore) { }
+        Toast.makeText(this, "Mode katalog offline \u2014 toko penuh kembali saat online", Toast.LENGTH_SHORT).show();
+    }
+
+    // Buka URL di aplikasi luar (WhatsApp / Telegram / browser / unduhan)
+    private void openExternal(String url) {
+        try {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Throwable t) {
-            try {
-                // Telegram mungkin tidak terpasang → buka lewat browser
-                Intent w = new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://t.me/" + botUsername
-                                + (productCode.length() > 0 ? "?start=beli_" + productCode : "")));
-                w.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(w);
-            } catch (Throwable t2) {
-                Toast.makeText(this, "Tidak ada aplikasi yang bisa membuka link bot.", Toast.LENGTH_SHORT).show();
-            }
+            Toast.makeText(this, "Tidak ada aplikasi yang bisa membuka link ini.", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    // 🟩 tombol BELI di katalog offline → halaman web toko DI DALAM aplikasi
+    //    (tampilan pembelian persis seperti di web: bayar saldo / QRIS).
+    private void openBuyInStore(String productCode) {
+        loadStore(STORE_HOME + "?beli=" + Uri.encode(productCode == null ? "" : productCode));
     }
 }

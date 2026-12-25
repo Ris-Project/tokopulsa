@@ -49,7 +49,7 @@ python3 scripts/gen_apk_catalog.py
 find "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 find apk/java -name '*.java' >> "$OUT/sources.txt"
 rm -rf "$OUT/classes"; mkdir -p "$OUT/classes"
-javac -source 8 -target 8 -Xlint:-options -classpath "$AJ" \
+javac -source 8 -target 8 -encoding UTF-8 -Xlint:-options -classpath "$AJ" \
   -d "$OUT/classes" @"$OUT/sources.txt"
 
 # 4) dex (d8)
@@ -78,8 +78,8 @@ unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "com.tokopulsa.app.MainActi
   || { echo "::error::MainActivity tidak ada di dex"; exit 1; }
 unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "sanx.cloud" \
   || { echo "::error::URL sumber katalog tidak ada di dex"; exit 1; }
-unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "beli_" \
-  || { echo "::error::deep-link beli_ tidak ada di dex"; exit 1; }
+unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "beli=" \
+  || { echo "::error::deep-link beli (halaman web) tidak ada di dex"; exit 1; }
 
 echo "== SELESAI =="
 ls -la "$OUT/TokoPulsa.apk"

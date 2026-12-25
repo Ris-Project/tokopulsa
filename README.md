@@ -96,12 +96,12 @@ Dana pembayaran APIQris TIDAK ditampung — langsung masuk QRIS merchant kamu.
 ✅ **Bot utama Gmail** — tugas registrasi, reward, referral, withdraw DANA via OkeConnect, tema menu, panel admin.
 ✅ **Bot buyer** — toko Gmail, QRIS APIQris otomatis, topup saldo, garansi, live chat.
 ✅ **Bot PPOB (baru)** — beli pulsa/kuota/masaaktif/token PLN/topup game/ewallet via **OkeConnect H2H**, topup saldo QRIS (Casaku/APIQris), panel admin (produk, markup, promo, reseller, banner, versi bot, blokir user, broadcast), referral & bonus, notip channel, cetak struk, live chat admin, ON/OFF QRIS otomatis, anti double-refund, non-blocking transaksi.
-✅ **📱 APLIKASI TOKOPULSA (baru, 2026-12-25) — pengganti toko web (webkuota DIHAPUS)** — toko kini berupa **APK Android build otomatis** (workflow `build-apk.yml`, tanpa Gradle: aapt2 + javac + d8 + zipalign + apksigner). Setiap push ke `main` membangun `TokoPulsa.apk` dan memasangnya di **GitHub Release "latest"** (versi code monoton, keystore ikut repo supaya update saling menggantikan).
-  - Katalog pulsa/kuota/PLN/game/e-wallet berasal dari DB bot PPOB yang sama; harga dihitung server-side (markup admin + promo) — endpoint JSON: `GET /api/toko/catalog` & `GET /api/toko/info` (modul `src/apkapi.js`, backend baca-saja).
-  - Katalog bawaan tertanam di APK (`assets/toko_default.json`, dibuat `scripts/gen_apk_catalog.py` dari `databaseglobal.json`) → **buka aplikasi langsung tampil, TANPA internet**; saat online katalog memperbarui otomatis (saat dibuka + tiap 45 detik, tanpa perlu tap Perbarui).
-  - Tombol **Beli** membuka deep-link `t.me/<botPPOB>?start=beli_<kode>` → bot langsung menampilkan produk + minta nomor tujuan (handler di `modules/ppob.js`) — **pembayaran & semua fitur admin tetap 100% di dalam bot Telegram**.
-  - Unduh APK: halaman **Release → latest** repo ini, atau `GET /apk` di URL worker (redirect ke Release).
-  - Perintah web yang dihapus ikut bersih: `/namatoko`, `/temaweb`, tombol "🎨 Tema Web Toko", toko web `/webkuota` & `/` (root kini = unduh APK).
+✅ **📱 APLIKASI TOKOPULSA v2 — TOKO WEB DI DALAM APLIKASI (v10.00, 2026-12-25)** — layar utama APK kini **HALAMAN TOKO WEB (webkuota DIPULIHKAN) yang ditampilkan di dalam aplikasi** (WebView): **pembelian & top up saldo tampilannya persis seperti di web, TIDAK lagi lewat bot Telegram** (permintaan pemilik). Login/daftar pakai No. HP + password, beli produk bayar **SALDO / QRIS**, top up saldo QRIS, riwayat transaksi, live chat CS — semuanya jalan di dalam APK.
+  - APK tetap **build otomatis** (workflow `build-apk.yml`, tanpa Gradle: aapt2 + javac + d8 + zipalign + apksigner) dan dipasang di **GitHub Release "latest"** tiap push ke `main` (keystore ikut repo supaya update saling menggantikan).
+  - Halaman web mengenali aplikasi lewat **User-Agent `TokoPulsaAPK`** → mode app penuh (gerbang Masuk/Daftar, bukan gerbang install PWA) + **deep-link dari tombol APK**: `?beli=<kode>` (langsung buka lembar pembelian produk), `?topup=1` (lembar top up QRIS), `?tab=N` (tab mana pun).
+  - **Katalog native dipertahankan sebagai TAMPILAN DARURAT OFFLINE**: server tak terjangkau → katalog bawaan tertanam (`assets/toko_default.json` dari `databaseglobal.json`) + cache terakhir tetap bisa dilihat (cari, chip kategori, harga server-side rumus bot via `GET /api/toko/catalog`, modul `src/apkapi.js`); tombol Beli/Top Up di katalog darurat membuka halaman web begitu online. Saat online katalog memperbarui otomatis tiap 45 detik.
+  - Unduh APK: halaman **Release → latest** repo ini, atau `GET /apk` di URL worker (redirect ke Release). Toko web juga tetap bisa dibuka di browser (root `/`).
+  - Fitur admin web kembali aktif di bot PPOB: **/namatoko**, **/temaweb**, tombol **🎨 Tema Web Toko (30 Tema)** di Panel Admin.
 ✅ **🌐 SALDO WEB via BOT (baru)** — admin bot PPOB bisa **tambah & kurangi saldo web** user toko web langsung dari Telegram: tombol `🌐 Saldo Web Toko` di Panel Admin (daftar user, pencarian No. HP/nama, paginasi, detail user, riwayat mutasi) + perintah cepat **`/websaldo <nohp> <nominal>`** (nominal negatif = kurangi). Semua mutasi tercatat di tabel audit `web_saldo_logs` (Ref WS-XXXXXX) + notip ke semua admin.
 ✅ **🚫 TANPA TANDA GANGGUAN (v9.59, 2026-12-05)** — fitur TANDA GANGGUAN PRODUK (OTOMATIS) v9.44 **dihapus total**: semua produk kini SELALU tampil bersih & normal tanpa ⚠️/badge `⚠ GANGGUAN` di bot maupun toko web. Tabel `product_gangguan` di-drop otomatis saat boot sehingga semua tanda lama hilang sendiri setelah deploy. Transaksi gagal karena apa pun tetap auto-refund — hanya saja produk tidak pernah ditandai lagi.
 ✅ **💰 FIX SALDO TERUS BERTAMBAH / REFUND DOBEL (v9.61, 2026-12-05)** — akar masalah saldo user yang nambah terus saat refund: semua refund dulu pakai pola *baca-flag-dulu-baru-tambah* sehingga 2 proses (tick safety-net 60 dtk + handler timeout 60 dtk + cron Workers + poll web) bisa refund trx yang sama BERSAMAAN. Sekarang semua pemindahan saldo memakai **klaim atomik di database** (`UPDATE ... WHERE saldo_refunded = 0/1`, hanya pemenang klaim yang boleh memindahkan uang) di: refund bot (FAILED/timeout/error), undo-refund saat sukses, refund toko web, top up saldo web QRIS, kredit deposit QRIS (klaim DB `pending → paid`, bukan lagi dedup memori), dan bonus referral (`transaction_ref` dibuat UNIK + `INSERT OR IGNORE`). Duplikat bonus lama dibersihkan otomatis saat boot. Teruji: 5 refund bersamaan → saldo pasti nambah sekali (tes `scripts/test-refund-race-v9.61.js`, 8/8 lolos). Detail: `PATCH-NOTES-v9.61-FIX-REFUND-DOBEL.txt`.
@@ -127,7 +127,7 @@ Dana pembayaran APIQris TIDAK ditampung — langsung masuk QRIS merchant kamu.
 ├── src/
 │   ├── app.js                     # bot utama Gmail + auto-start buyer & ppob
 │   ├── bot-buyer.js               # bot buyer (Toko Gmail, QRIS APIQris)
-│   ├── bot-ppob.js                # 🟩 BOT KE-3 (PPOB OkeConnect H2H) + load apkapi
+│   ├── bot-ppob.js                # 🟩 BOT KE-3 (PPOB OkeConnect H2H) + load apkapi & webkuota
 │   ├── apkapi.js                  # 🟩 backend JSON aplikasi TokoPulsa (/api/toko/*)
 │   ├── apk-fallback-seed.json     # 🟩 katalog darurat worker (dari databaseglobal.json)
 │   ├── seting.json                # token bot utama + OKEC_* (dipakai PPOB)
@@ -136,16 +136,20 @@ Dana pembayaran APIQris TIDAK ditampung — langsung masuk QRIS merchant kamu.
 │   ├── modules/
 │   │   ├── ppob.js                # 🟩 modul PPOB verbatim dari digital buyer
 │   │   ├── menuppob.js            # 🟩 menu PPOB (tombol HUB disembunyikan di bot ke-3)
+│   │   ├── temaweb.js             # 🟩 30 tema tampilan halaman web toko (dipulihkan)
 │   │   ├── notipppob.js           # 🟩 notip channel PPOB
 │   │   ├── depositppob.js         # 🟩 topup PPOB (Casaku + fallback APIQris)
 │   │   ├── websaldo.js            # 🟩 kelola SALDO WEB user web dari bot (add/kurangi/riwayat)
 │   │   ├── githubsync.js          # 🟩 sinkron databaseglobal.json ke repo GitHub
 │   │   ├── gmail.js / menugmail.js / notipgmail.js / setingedit*.js
 │   │   └── banner.js / tombol.js / blockquote.js / menutema.js
+│   ├── webkuota.js                # 🟩 TOKO WEB (dipulihkan v10.00) — pembelian & top up
+│   │                              #    di dalam APK TokoPulsa (WebView) + browser
+│   ├── apkapi.js                  # 🟩 backend JSON katalog offline APK (/api/toko/*)
 │   ├── okeconnect.js              # H2H withdraw DANA (bot utama)
 │   └── banners-buyer/
 ├── shims/
-│   ├── worker-entry.js            # webhook 3 bot + /api/toko/* + /apk + health + cron
+│   ├── worker-entry.js            # webhook 3 bot + web "/" & "/api/*" + /api/toko/* + /apk + health + cron
 │   ├── runtime.js                 # bootstrap DO + override env (termasuk PPOB_*)
 │   ├── better-sqlite3.js          # + 🟩 NAMESPACING ppob_ utk data-db/database.db
 │   ├── winston.js                 # 🟩 shim logger winston (dipakai ppob.js)

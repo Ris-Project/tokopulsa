@@ -1,10 +1,12 @@
 // ============================================================
-// TEST APK-API (src/apkapi.js) — backend JSON aplikasi TokoPulsa.
-// Jalankan: node scripts/test-apkapi.js
+// TEST APK-API (src/apkapi.js) — backend JSON katalog offline aplikasi
+// TokoPulsa. Jalankan: node scripts/test-apkapi.js
 // Menguji (mode darurat seed — DB di-stub supaya GAGAL, seperti
 // kuota DO habis): katalog + harga markup/promo, info toko,
 // redirect /apk, filter kategori, route tak dikenal, dan wiring
-// statis (webkuota benar-benar terhapus, route baru terpasang).
+// statis (v10.00: webkuota DIPULIHKAN sebagai mesin pembelian &
+// top up DI DALAM APK — WebView; apkapi tetap melayani katalog
+// offline /api/toko/*).
 // ============================================================
 const path = require('path');
 const fs = require('fs');
@@ -19,27 +21,34 @@ function check(name, cond, detail = '') {
 }
 
 (async () => {
-    console.log('== FASE 0: wiring statis (webkuota dihapus) ==');
+    console.log('== FASE 0: wiring statis (v10.00 webkuota DIPULIHKAN + apkapi tetap ada) ==');
     const entry = fs.readFileSync(path.join(REPO, 'shims/worker-entry.js'), 'utf8');
     const botPpob = fs.readFileSync(path.join(REPO, 'src/bot-ppob.js'), 'utf8');
     const ppob = fs.readFileSync(path.join(REPO, 'src/modules/ppob.js'), 'utf8');
     const menuPpob = fs.readFileSync(path.join(REPO, 'src/modules/menuppob.js'), 'utf8');
-    check('worker-entry: tidak ada lagi __WEBKUOTA_FETCH', !/__WEBKUOTA_FETCH/.test(entry));
-    check('worker-entry: route /api/toko/ terpasang', entry.includes("url.pathname.startsWith('/api/toko/')"));
+    const mainApk = fs.readFileSync(path.join(REPO, 'apk/java/com/tokopulsa/app/MainActivity.java'), 'utf8');
+    check('worker-entry: webkuota dilayani di root / & /api/*', entry.includes("globalThis.__WEBKUOTA_FETCH") && entry.includes("url.pathname.startsWith('/api/')"));
+    check('worker-entry: route /api/toko/ tetap ke apkapi', entry.includes("url.pathname.startsWith('/api/toko/')"));
     check('worker-entry: /apk diteruskan ke DO', entry.includes("url.pathname === '/apk'"));
-    check('worker-entry: tick webkuota dihapus', !/__CF_TICK_WEBKUOTA/.test(entry));
-    check('bot-ppob: tidak ada require webkuota', !/require\('\.\/webkuota'\)/.test(botPpob));
+    check('worker-entry: tick webkuota terpasang lagi', /__CF_TICK_WEBKUOTA/.test(entry));
+    check('worker-entry: apkapi TIDAK menangani / (root kini webkuota)', !/url\.pathname === '\/' \|\| url\.pathname === '\/apk'/.test(entry));
+    check('bot-ppob: memuat webkuota', /require\('\.\/webkuota'\)/.test(botPpob));
     check('bot-ppob: memuat apkapi', /require\('\.\/apkapi'\)/.test(botPpob));
-    check('bot-ppob: perintah /namatoko dihapus', !/bot\.command\('namatoko'/.test(botPpob));
-    check('bot-ppob: perintah /temaweb dihapus', !/bot\.command\('temaweb'/.test(botPpob));
+    check('bot-ppob: perintah /namatoko kembali', /bot\.command\('namatoko'/.test(botPpob));
+    check('bot-ppob: perintah /temaweb kembali', /bot\.command\('temaweb'/.test(botPpob));
     check('bot-ppob: start menghormati deep-link (return early)', /__stHandled === true/.test(botPpob));
-    check('ppob.js: handler beli_ terpasang', /startsWith\('beli_'\)/.test(ppob));
+    check('ppob.js: handler beli_ tetap ada (bot manual)', /startsWith\('beli_'\)/.test(ppob));
     check('ppob.js: beli_ memakai callback prod: (alur beli bawaan)', /prod:\$\{prod\.id\}/.test(ppob));
-    check('ppob.js: router temaweb dihapus', !/__webkuotaTemaPanel/.test(ppob));
-    check('menuppob.js: tombol Tema Web dihapus', !/'🎨 Tema Web Toko/.test(menuPpob));
-    check('file webkuota.js sudah dihapus', !fs.existsSync(path.join(REPO, 'src/webkuota.js')));
-    check('file web-fallback-seed.json sudah dihapus', !fs.existsSync(path.join(REPO, 'src/web-fallback-seed.json')));
-    check('file modules/temaweb.js sudah dihapus', !fs.existsSync(path.join(REPO, 'src/modules/temaweb.js')));
+    check('ppob.js: router temaweb kembali', /__webkuotaTemaPanel/.test(ppob));
+    check('menuppob.js: tombol Tema Web kembali', /'🎨 Tema Web Toko/.test(menuPpob));
+    check('file webkuota.js ada lagi', fs.existsSync(path.join(REPO, 'src/webkuota.js')));
+    check('file web-fallback-seed.json ada lagi', fs.existsSync(path.join(REPO, 'src/web-fallback-seed.json')));
+    check('file modules/temaweb.js ada lagi', fs.existsSync(path.join(REPO, 'src/modules/temaweb.js')));
+    check('webkuota.js: dukung UA TokoPulsaAPK (mode app penuh)', /TokoPulsaAPK/.test(fs.readFileSync(path.join(REPO, 'src/webkuota.js'), 'utf8')));
+    check('webkuota.js: deep-link ?beli= & ?topup= & openBuyCode', /openBuyCode/.test(fs.readFileSync(path.join(REPO, 'src/webkuota.js'), 'utf8')));
+    const mainNoComments = mainApk.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    check('MainActivity: WebView toko web (loadStore) & BUKAN t.me lagi', /loadStore\(/.test(mainNoComments) && !/t\.me\//.test(mainNoComments));
+    check('MainActivity: tombol Beli → halaman web (?beli=)', /openBuyInStore/.test(mainApk));
     check('seed baru ada: src/apk-fallback-seed.json', fs.existsSync(path.join(REPO, 'src/apk-fallback-seed.json')));
 
     console.log('== FASE 1: muat apkapi.js (DB gagal → seed) ==');

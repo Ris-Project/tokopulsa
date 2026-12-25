@@ -172,15 +172,29 @@ class BotDO {
         return json({ ok: true });
       }
       // 🟩 APK-API: backend JSON utk APLIKASI TOKOPULSA (Android APK).
-      //   Web toko (webkuota) DIHAPUS permintaan pemilik 2026-12-25 — toko
-      //   kini berupa APK build otomatis (workflow build-apk.yml).
       //   Modul src/apkapi.js memasang globalThis.__TOKOAPK_FETCH saat boot:
       //     GET /api/toko/catalog  → katalog produk (harga jual server-side)
       //     GET /api/toko/info     → info toko (nama, bot, channel)
-      //     GET /apk | /download-apk | / → redirect APK terbaru di Release
-      if (url.pathname === '/' || url.pathname === '/apk' || url.pathname === '/download-apk' || url.pathname.startsWith('/api/toko/')) {
+      //     GET /apk | /download-apk → redirect APK terbaru di Release
+      // 🟩 APK-SHELL (2026-12-25): toko web (webkuota) DIPULIHKAN sebagai
+      //   mesin pembelian & top up DI DALAM APK — MainActivity menampilkan
+      //   halaman web ini di WebView (UA TokoPulsaAPK), bukan lagi deep-link
+      //   bot. Root "/" & "/api/*" = halaman web + API webkuota;
+      //   /api/toko/* & /apk tetap milik apkapi (katalog offline APK).
+      if (url.pathname === '/apk' || url.pathname === '/download-apk' || url.pathname.startsWith('/api/toko/')) {
         if (typeof globalThis.__TOKOAPK_FETCH !== 'function') return json({ ok: false, error: 'apkapi belum siap (boot belum selesai)' }, 503);
         return await globalThis.__TOKOAPK_FETCH(request, url);
+      }
+      // 🟩 WEBKUOTA (DIPULIHKAN 2026-12-25): halaman toko web + API JSON
+      //   (login tanpa Telegram — dipakai DI DALAM APK TokoPulsa & browser).
+      //   Modul src/webkuota.js memasang globalThis.__WEBKUOTA_FETCH saat boot.
+      //   v-root: toko web dilayani di ROOT "/" dan "/api/*" -- bukan /webkuota.
+      //   Jalur /webkuota tetap hidup sebagai alias lama.
+      //   PWA assets (manifest/sw.js/ikon) dilayani webkuota juga — TANPA ini
+      //   aset PWA jatuh ke fallback 404.
+      if (url.pathname === '/' || url.pathname.startsWith('/api/') || url.pathname === '/webkuota' || url.pathname.startsWith('/webkuota/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/manifest.json' || url.pathname === '/sw.js' || url.pathname === '/icon-192.png' || url.pathname === '/icon-512.png' || url.pathname === '/icon-512-maskable.png' || url.pathname === '/apple-touch-icon.png') {
+        if (typeof globalThis.__WEBKUOTA_FETCH !== 'function') return json({ ok: false, error: 'webkuota belum siap (boot belum selesai)' }, 503);
+        return await globalThis.__WEBKUOTA_FETCH(request, url);
       }
       // 🟩 MERGE-3BOT: push pembayaran (Casaku QRIS / APIQris) → modul PPOB
       if (url.pathname === '/casakupush') {
@@ -467,8 +481,10 @@ async function runTick(env, base) {
     gmail: globalThis.__CF_TICK_GMAIL,
     buyer: globalThis.__CF_TICK_BUYER,
     ppob: globalThis.__CF_TICK_PPOB,
-    // 🟩 WEBKUOTA DIHAPUS: pemulih pesanan web tidak ada lagi — toko kini
-    //   berupa APK; pembelian berjalan 100% di bot (alur bawaan PPOB).
+    // 🟩 WEBKUOTA (DIPULIHKAN 2026-12-25): pemulih pesanan web — pembayaran
+    //   diterima tapi H2H belum selesai dilanjutkan otomatis per menit.
+    //   Web kini hidup DI DALAM APK TokoPulsa (WebView) + browser.
+    webkuota: globalThis.__CF_TICK_WEBKUOTA,
     // 🗄️ GITHUB-SYNC: dump databaseglobal.json → repo GitHub (bila aktif;
     //   internal cek interval sendiri — push hanya saat isi DB berubah)
     githubsync: globalThis.__CF_TICK_GITHUBSYNC,
@@ -638,9 +654,11 @@ async function handleRequest(request, env, ctx) {
   }
 
   // 🟩 APK-API: teruskan API katalog & /apk ke Durable Object (public, tanpa secret).
-  //   Web toko (webkuota) DIHAPUS — root "/" & /apk = unduh APK terbaru,
-  //   /api/toko/* = backend JSON aplikasi TokoPulsa.
-  if (url.pathname === '/' || url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname.startsWith('/api/toko/')) {
+  //   /api/toko/* & /apk = backend JSON aplikasi TokoPulsa (apkapi.js).
+  // 🟩 APK-SHELL (2026-12-25): root "/" & "/api/*" = toko web webkuota
+  //   (DIPULIHKAN) — halaman web tampil DI DALAM APK TokoPulsa (WebView)
+  //   untuk pembelian & top up, plus tetap bisa dibuka di browser.
+  if (url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname.startsWith('/api/toko/')) {
     try {
       const resp = await doFetchSafe(stub, url.origin + url.pathname + url.search, { method: request.method, headers: request.headers, body: undefined });
       if (resp.status >= 500) {
@@ -650,6 +668,23 @@ async function handleRequest(request, env, ctx) {
       return new Response(resp.body, { status: resp.status, headers: resp.headers });
     } catch (e) {
       console.warn('[apk] DO transport error → fallback JSON degraded ' + url.pathname + ':', (e && e.message) || e);
+      return fbResponseJson();
+    }
+  }
+
+  // 🟩 WEBKUOTA (DIPULIHKAN 2026-12-25): halaman web & API → Durable Object
+  //   (public, tanpa secret). v-root: ROOT "/" dan "/api/*" = toko web;
+  //   /webkuota tetap alias lama; PWA assets ikut dilayani webkuota.
+  if (url.pathname === '/' || url.pathname.startsWith('/api/') || url.pathname === '/webkuota' || url.pathname.startsWith('/webkuota/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/manifest.json' || url.pathname === '/sw.js' || url.pathname === '/icon-192.png' || url.pathname === '/icon-512.png' || url.pathname === '/icon-512-maskable.png' || url.pathname === '/apple-touch-icon.png') {
+    try {
+      const resp = await doFetchSafe(stub, url.origin + url.pathname + url.search, { method: request.method, headers: request.headers, body: undefined });
+      if (resp.status >= 500) {
+        console.warn('[webkuota] DO gagal (status ' + resp.status + ') → fallback JSON degraded ' + url.pathname);
+        return fbResponseJson();
+      }
+      return new Response(resp.body, { status: resp.status, headers: resp.headers });
+    } catch (e) {
+      console.warn('[webkuota] DO transport error → fallback JSON degraded ' + url.pathname + ':', (e && e.message) || e);
       return fbResponseJson();
     }
   }
