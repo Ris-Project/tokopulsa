@@ -1004,7 +1004,7 @@ public class MainActivity extends Activity {
         try {
             CookieManager cm = CookieManager.getInstance();
             cm.setAcceptCookie(true);
-            cm.acceptThirdPartyCookies(webView, true);
+            cm.setAcceptThirdPartyCookies(webView, true);
         } catch (Throwable ignore) { }
         webView.setBackgroundColor(C_BG);
         webView.setWebViewClient(new WebViewClient() {
