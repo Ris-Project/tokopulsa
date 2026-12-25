@@ -2794,21 +2794,7 @@ footer{padding:18px 0 92px;text-align:center;color:var(--mut);font-size:11px}
 /* 🟩 REQ-OWNER: SEMUA TEKS TEBAL — bold global di seluruh halaman web.
    Bobot dasar 700 (bold); judul/angka penting tetap 800-900 (lebih tebal). */
 *{font-weight:700}
-/* 🟩 APK-SHELL (2026-12-25): di dalam APLIKASI Android (UA TokoPulsaAPK)
-   seluruh ornamen WEB disembunyikan — header web ("Hai, Selamat Datang"),
-   tab bawah web & footer digantikan bilah atas + bilah bawah NATIVE milik
-   aplikasi. Halaman jadi lebar penuh konten: rasa aplikasi sungguhan. */
-html[data-apk] header{display:none!important}
-html[data-apk] #nav{display:none!important}
-html[data-apk] #footToko{display:none!important}
-html[data-apk] #main{padding-bottom:26px!important}
-html[data-apk] .tgfeed{min-height:calc(100vh - 44px)!important;padding-bottom:26px!important}
 </style>
-<script>
-/* 🟩 APK-SHELL: tandai <html data-apk> SEBELUM halaman digambar (tanpa kedip)
-   supaya CSS di atas langsung aktif di aplikasi TokoPulsa (Android). */
-try{if((navigator.userAgent||'').indexOf('TokoPulsaAPK')>-1){document.documentElement.setAttribute('data-apk','1')}}catch(eAPK){}
-</script>
 </head>
 <body>
 <div id="app">
@@ -3477,9 +3463,6 @@ function goTab(n){
   var ft=$('footToko');if(ft)ft.style.display=(n===4?'none':'');
   if(n===0)renderHome();else if(n===1)renderRiwayat();else if(n===2)renderInfo();else if(n===4)renderChannel();else renderAkun();
   window.scrollTo(0,0);
-  /* 🟩 APK-SHELL: beritahu bilah tab NATIVE aplikasi agar tab bawah ikut
-     berpindah saat pengguna berpindah tab DI DALAM halaman web. */
-  try{if(window.TokoPulsa&&TokoPulsa.tab)TokoPulsa.tab(n)}catch(eTPb){}
 }
 
 /* ---------- BERANDA (gaya Orderkuota) ---------- */
