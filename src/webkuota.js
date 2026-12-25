@@ -2959,11 +2959,10 @@ function appRefresh(silent){
        cfg LAMA dipertahankan (jangan dikosongkan). */
     if(j&&j.ok)cfg=j;else if(!(j&&j.__net))cfg=null;
     if(cfg)updGreet();
-    /* 🟩 rev.11 (REQ-OWNER 2026-12-11: "saat di aplikasi login untuk di web
-       nyah jangan ikut login") — di WEB (browser) sesi/token DARI APLIKASI
-       diabaikan total: refresh (tombol ⟳ / tarik-turun) tetap menampilkan
-       GERBANG install / ✅ terpasang, tidak pernah masuk dashboard. */
-    if(!isStandalone()){renderAuth();probeInstalled();done();return}
+    /* 🟩 WEB-TERBUKA (2026-12-25, REQ-OWNER: "di web sekarang tidak harus
+       install aplikasi — bisa juga via web") — rev.11 DICABUT: refresh di
+       browser pun memulihkan sesi via /api/me; tanpa sesi tampil gerbang
+       Masuk/Daftar UTUH. Web = jalur belanja normal, tanpa install. */
     if(token){
       api('me','GET',null,function(m){
         if(m&&m.ok){user=m.user;setSaldo(user.saldo);catalog=[];goTab(curTab);done()}
@@ -3232,51 +3231,14 @@ function renderAuth(){
   /* 🟩 REQ-OWNER (2026-12-03): GERBANG disederhanakan — teks hero cukup nama toko
      "TOKOPULSA X ORDERKUOTA" (tagline 2 baris dihapus), BANNER GAMBAR ASLI dipasang
      tepat di bawah nama, teks bantuan login dipecah jadi 2 baris. */
-  /* 🟩 rev.9 (REQ-OWNER 2026-12-11: "kebalik — jangan muncul harusnya, kan
-     sudah pake aplikasi" — MENGUBALIKAN rev.8) —
-     • DI WEB (browser): SELALU tanpa Masuk/Daftar, APA PUN status install di
-       perangkat — web permanen jadi pintu INSTALL APLIKASI tokopulsa
-       (kartu hijau) + saluran WA. rev.8 (gerbang utuh kembali di web saat
-       aplikasi terpasang) DIBATALKAN karena arahnya keliru.
-     • DI APLIKASI (standalone): gerbang TETAP UTUH — Masuk/Daftar lengkap,
-       satu-satunya tempat login & pendaftaran.
-     • User ber-sesi aktif yang buka web di browser tetap masuk normal
-       (boot → /api/me OK) — gerbang hanya untuk pengunjung tanpa sesi.
-     • Catatan teknis rev.6 tetap berlaku: dialog install bawaan browser
-       hanya bisa dibuka lewat 1x tap tombol (aturan keamanan browser).
-     • Flag wk_installed & manifest related_applications TETAP dipertahankan:
-       dipakai kartu install di tab Info (status "✅ Aplikasi sudah terpasang")
-       & siap pakai bila nanti butuh deteksi lagi.
-   🟩 rev.10 (REQ-OWNER 2026-12-11: "jika sudah di install untuk di web nyah
-     otomatis berubah jadi install aplikasi tokopulsa terpasang") — kartu di
-     gerbang web tetap tampil, tapi ISI-nya OTOMATIS BERUBAH: tombol install
-     jadi status hijau "✅ Aplikasi tokopulsa terpasang" saat aplikasi sudah
-     ada di perangkat (flag wk_installed + getInstalledRelatedApps).
-     TANPA reload — updInstAuth() dipanggil ulang oleh listener appinstalled,
-     matchMedia change & probeInstalled(). */
-  /* 🟩 rev.11 (REQ-OWNER 2026-12-11): web TIDAK IKUT LOGIN — boot()/appRefresh()
-     di browser tidak pernah memanggil /api/me walau ada sesi dari aplikasi,
-     jadi pengguna yang login di aplikasi tetap melihat GERBANG (install /
-     ✅ terpasang) saat membuka web di browser. Status kartu mengikuti
-     perangkat secara live (rev.10 + probe dua arah rev.11). */
-  var __inApp=isStandalone(); /* 🟩 rev.9: hanya DI APLIKASI (standalone) yang dapat gerbang utuh — web SELALU pintu install, walau aplikasi sudah terpasang */
+  /* 🟩 WEB-TERBUKA (2026-12-25, REQ-OWNER: "di web sekarang tidak harus
+     install aplikasi — bisa juga via web") — rev.9/10/11 DICABUT: gerbang
+     Masuk/Daftar UTUH tampil di SEMUA tempat (browser, PWA & APK). Kartu
+     "Install aplikasi" TIDAK ADA lagi di gerbang — web bukan pintu install;
+     opsi install tetap tersedia di tab Info (kartu hijau). */
   var h='<div class="authhero"><img class="alogo" src="/icon-192.png?v=17" alt="Logo toko"><div class="aname">'+esc(sname)+'</div><img class="aban" src="'+IMG_BAN+'" alt="'+esc(sname)+'"></div>';
-  if(__inApp){
-    /* 🟩 rev.7: DI APLIKASI — gerbang UTUH (Masuk/Daftar lengkap); kartu
-       install tidak dirender karena aplikasi memang sudah terpasang. */
-    h+='<div class="card authcard"><div class="tabs"><button id="tLogin" class="on" onclick="authTab(0)">Masuk</button><button id="tReg" onclick="authTab(1)">Daftar</button></div><div id="authForm"></div></div>'+
-       '<p class="mut center" style="margin:12px 0 4px;line-height:1.75">Login pakai nomor HP & password.<br>Belum punya akun? Tap <b>Daftar</b>.</p>';
-  }else{
-    /* 🟩 rev.10: DI WEB (browser) — tetap TANPA login/daftar. Kartu install
-       berisi 2 varian: tombol install (belum terpasang) & status hijau
-       "✅ Aplikasi tokopulsa terpasang" (sudah terpasang) — pemilihan varian
-       dijalankan updInstAuth(). */
-    h+='<div class="card" id="instAuthCard" style="display:none">'+
-       '<div id="instAuthBtnWrap"><button class="btn" id="instAuthBtn" style="background:linear-gradient(95deg,#25d366,#0e9d58);color:#fff;border:none;box-shadow:0 5px 14px rgba(18,140,75,.30)" onclick="installApp()"><img src="/icon-192.png?v=17" alt="" style="width:22px;height:22px;border-radius:7px;vertical-align:-5px;margin-right:8px;box-shadow:0 1px 4px rgba(0,0,0,.28)">Install aplikasi tokopulsa</button></div>'+
-       '<div id="instAuthDone" style="display:none;background:#e9fbf2;border:1.5px solid #25d366;border-radius:14px;padding:14px 12px;text-align:center;color:#0e9d58;font-weight:700;font-size:15.5px">✅ Aplikasi tokopulsa terpasang</div>'+
-       '</div>'+
-       '<p class="mut center" id="instAuthHint" style="margin:12px 0 4px;line-height:1.75">Masuk & belanja langsung lewat <b>aplikasi tokopulsa</b>.<br>Silakan install dulu pakai tombol hijau di atas ya.</p>';
-  }
+  h+='<div class="card authcard"><div class="tabs"><button id="tLogin" class="on" onclick="authTab(0)">Masuk</button><button id="tReg" onclick="authTab(1)">Daftar</button></div><div id="authForm"></div></div>'+
+     '<p class="mut center" style="margin:12px 0 4px;line-height:1.75">Login pakai nomor HP & password.<br>Belum punya akun? Tap <b>Daftar</b>.</p>';
   /* 🟩 REQ-OWNER (2026-12-10): tombol SALURAN WHATSAPP di GERBANG — tampil untuk
      SEMUA pengunjung (sebelum login), tepat di bawah bantuan login. Gaya outline
      hijau WA, sama dengan tombol di kartu "Butuh Bantuan?" tab Info. Ganti link:
@@ -3284,8 +3246,7 @@ function renderAuth(){
   h+='<a class="btn" style="background:#e9fbf2;color:#0e9d58;border:1.5px solid #25d366;box-shadow:none;margin-top:10px;text-decoration:none" href="https://whatsapp.com/channel/0029Vb9E5xuElagoMgEjRo02" target="_blank" rel="noopener">📢 Ikuti Saluran TokoPulsa di WhatsApp</a>';
   h+=(cfg&&!cfg.enabled?'<div class="warnbox">Toko web sedang dinonaktifkan admin. Silakan hubungi admin untuk informasi.</div>':'');
   $('main').innerHTML=h;
-  if(__inApp)authTab(0);
-  updInstAuth(); /* 🟩 rev.6/rev.7: tampilkan kartu install di gerbang web (hanya browser) */
+  authTab(0); /* 🟩 WEB-TERBUKA: form Masuk langsung aktif di semua tempat */
 }
 function authTab(n){
   stopLpPoll(); /* 🟩 v9.70: keluar alur lupa sandi saat pindah tab Masuk/Daftar */
@@ -4221,13 +4182,10 @@ function boot(){
   api('config','GET',null,function(j){
     cfg=(j&&j.ok)?j:null;
     if(cfg)updGreet();
-    /* 🟩 rev.11 (REQ-OWNER 2026-12-11: "saat di aplikasi login untuk di web
-       nyah jangan ikut login tetep menampilkan halaman install atau aplikasi
-       terpasang") — WEB (browser) TIDAK PERNAH ikut login walau ada sesi
-       aktif dari aplikasi: web selalu menampilkan gerbang install /
-       ✅ aplikasi terpasang sesuai kondisi perangkat. Auto-login /api/me
-       hanya dijalankan DI DALAM APLIKASI (standalone). */
-    if(!isStandalone()){renderAuth();probeInstalled();return}
+    /* 🟩 WEB-TERBUKA (2026-12-25, REQ-OWNER: "di web sekarang tidak harus
+       install aplikasi — bisa juga via web") — rev.11 DICABUT: browser
+       auto-login via /api/me bila ada sesi aktif; tanpa sesi menampilkan
+       gerbang Masuk/Daftar UTUH — belanja langsung via web, tanpa install. */
     if(token){
       api('me','GET',null,function(m){
         if(m&&m.ok){__bootMsg=false;user=m.user;afterLogin()}
