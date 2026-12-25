@@ -76,8 +76,8 @@ unzip -l "$OUT/TokoPulsa.apk" | grep -q "res/mipmap-xxxhdpi-v4/ic_launcher.png" 
   || { echo "::error::ikon launcher tidak ada di APK"; exit 1; }
 unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "com.tokopulsa.app.MainActivity" \
   || { echo "::error::MainActivity tidak ada di dex"; exit 1; }
-unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "sanx.cloud" \
-  || { echo "::error::URL sumber katalog tidak ada di dex"; exit 1; }
+unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "riswanxproject.workers.dev" \
+  || { echo "::error::URL server toko aktif (riswanxproject.workers.dev) tidak ada di dex"; exit 1; }
 unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "beli=" \
   || { echo "::error::deep-link beli (halaman web) tidak ada di dex"; exit 1; }
 

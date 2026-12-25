@@ -87,9 +87,13 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     // Sumber katalog (dicoba berurutan). Param t= hanya cache-buster.
+    // 🟩 FIX-URL-2026-12-25: server UTAMA kini worker yang AKTIF
+    //    (tokopulsa.riswanxproject.workers.dev — terverifikasi hidup,
+    //    /api/toko/catalog = 200 OK). tokopulsa.sanx.cloud mati (DNS
+    //    kosong + halaman Cloudflare "There is nothing here yet").
     private static final String[][] SOURCES = {
+        {"https://tokopulsa.riswanxproject.workers.dev/api/toko/catalog?t=", "Tokopulsa (server aktif)"},
         {"https://tokopulsa.sanx.cloud/api/toko/catalog?t=", "TokoPulsa (server admin)"},
-        {"https://tokopulsa.jsiwjsushehsuwhabwhsus.workers.dev/api/toko/catalog?t=", "Tokopulsa (workers.dev)"},
     };
 
     private static final String ASSET_FILE = "toko_default.json";
@@ -132,8 +136,15 @@ public class MainActivity extends Activity {
     private boolean hasLocal = false;
 
     // ==== 🟩 WEB-SHELL: toko web DI DALAM aplikasi (layar utama) ====
-    private static final String STORE_HOME = "https://tokopulsa.sanx.cloud/";
-    private static final String STORE_HOME_ALT = "https://tokopulsa.jsiwjsushehsuwhabwhsus.workers.dev/";
+    // 🟩 FIX-URL-2026-12-25: STORE_HOME pindah ke worker AKTIF
+    //    https://tokopulsa.riswanxproject.workers.dev/ (terverifikasi 200 OK:
+    //    login, beli, top up QRIS jalan). Dulu https://tokopulsa.sanx.cloud/
+    //    — DNS-nya kosong & worker lama di situ tidak terpasang, WebView
+    //    hanya menampilkan halaman Cloudflare "There is nothing here yet".
+    //    ALT = sanx.cloud (custom domain admin; dipakai otomatis bila
+    //    server utama gagal & domain itu aktif kembali).
+    private static final String STORE_HOME = "https://tokopulsa.riswanxproject.workers.dev/";
+    private static final String STORE_HOME_ALT = "https://tokopulsa.sanx.cloud/";
     private WebView webView;
     private FrameLayout webLayer;
     private LinearLayout webOverlay;
@@ -1013,8 +1024,8 @@ public class MainActivity extends Activity {
                 if (url == null) return false;
                 if (url.startsWith("http://") || url.startsWith("https://")) {
                     String host = Uri.parse(url).getHost();
-                    if (host != null && (host.equals("tokopulsa.sanx.cloud")
-                            || host.equals("tokopulsa.jsiwjsushehsuwhabwhsus.workers.dev"))) {
+                    if (host != null && (host.equals("tokopulsa.riswanxproject.workers.dev")
+                            || host.equals("tokopulsa.sanx.cloud"))) {
                         return false; // halaman toko → tetap di dalam aplikasi
                     }
                     openExternal(url); // t.me / wa.me / github.com → aplikasi luar
@@ -1037,6 +1048,31 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (!webLoadFailed && webOverlay != null) webOverlay.setVisibility(View.GONE);
+                // 🟩 FIX-URL-2026-12-25: Cloudflare menyajikan halaman kosong
+                //    "There is nothing here yet" dengan HTTP 200 — TIDAK
+                //    memicu onReceivedError/onReceivedHttpError, jadi dulu
+                //    halaman kosong itu terus tampil di aplikasi. Deteksi di
+                //    sini → otomatis pindah ke server cadangan / kotak error
+                //    (katalog offline tetap tersedia).
+                if (!webLoadFailed && url != null && url.startsWith("http")) {
+                    try {
+                        view.evaluateJavascript(
+                            "(function(){try{var t=(document.body?document.body.innerText:'')"
+                                + "+' '+(document.title||'');"
+                                + "return (t.indexOf('There is nothing here yet')>=0"
+                                + "||t.indexOf('error code: 1042')>=0)?'1':'0';}"
+                                + "catch(e){return '0';}})()",
+                            new android.webkit.ValueCallback<String>() {
+                                @Override
+                                public void onReceiveValue(String v) {
+                                    if (v != null && v.contains("1") && !webLoadFailed) {
+                                        webLoadFailed = true;
+                                        handleWebFail("Server toko tidak tersedia (halaman kosong Cloudflare).");
+                                    }
+                                }
+                            });
+                    } catch (Throwable ignore) { }
+                }
                 super.onPageFinished(view, url);
             }
 
@@ -1135,7 +1171,18 @@ public class MainActivity extends Activity {
         retry.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                loadStore(currentStoreUrl != null ? currentStoreUrl : STORE_HOME);
+                // 🟩 FIX-URL-2026-12-25: "Coba Lagi" selalu mulai dari server
+                //    UTAMA (dulu bisa terjebak selamanya di server cadangan
+                //    yang mati). Path + query terakhir tetap dipertahankan.
+                String cur = currentStoreUrl;
+                String rest = "";
+                if (cur != null) {
+                    String[] bases = {STORE_HOME_ALT, STORE_HOME};
+                    for (String base : bases) {
+                        if (cur.startsWith(base)) { rest = cur.substring(base.length()); break; }
+                    }
+                }
+                loadStore(STORE_HOME + rest);
             }
         });
         webErrBox.addView(retry);

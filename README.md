@@ -247,6 +247,11 @@ Cek **berurutan** — penyebab #1 paling sering:
 
 Terverifikasi 2026-12-02: domain custom `tokopulsa.sanx.cloud` **bukan** Worker hasil deploy Actions (route baru seperti `/wk-dbsync` tidak ada di sana; `/health` menunjukkan versi berbeda). Semua fitur terbaru (QR besar + Download QRIS, auto-heal, dst.) **aktif di `https://bot-gmail-buyer.<subdomain-akun>.workers.dev`**. Agar domain custom memakai Worker yang benar: Dashboard Cloudflare (akun yang dipakai Actions) → **Workers & Pages → bot-gmail-buyer → Settings → Domains & Routes → Add Custom Domain** → `tokopulsa.sanx.cloud` (zona domain harus berada di akun yang sama), lalu hapus domain dari worker lama.
 
+🟩 **UPDATE 2026-12-25 (FIX APK "There is nothing here yet")**: `tokopulsa.sanx.cloud` kini **mati** (DNS kosong / worker lama tidak terpasang → Cloudflare menyajikan halaman kosong *"There is nothing here yet"* — inilah yang dulu tampil saat APK dibuka). Server toko yang **aktif & terverifikasi** sekarang: `https://tokopulsa.riswanxproject.workers.dev/` (`/health` OK, `/api/toko/catalog` 200 OK). Karena itu:
+- **APK**: `STORE_HOME` diarahkan ke `tokopulsa.riswanxproject.workers.dev`, ALT = `tokopulsa.sanx.cloud`; WebView kini **mendeteksi halaman kosong Cloudflare (HTTP 200)** dan otomatis pindah ke server cadangan / kotak error + katalog offline.
+- **Bot & web**: semua tombol/link "🌐 Web Toko" (`bot-buyer.js`, `bot-ppob.js`, `app.js`, `db-guard.js`, `worker-entry.js`) diarahkan ke `https://tokopulsa.riswanxproject.workers.dev`.
+- Bila domain custom `tokopulsa.sanx.cloud` diaktifkan kembali di akun yang sama (Add Custom Domain seperti di atas), APK **perlu build ulang** agar ALT-nya benar (ALT sudah terlanjur menunjuk ke `sanx.cloud`, jadi build ulang berikutnya sudah otomatis benar).
+
 ## 17. 🟩 FIX-IP-GONTA-GANTI — Relay IP Statis untuk H2H OkeConnect
 
 Egress Cloudflare Workers bersifat **gonta-ganti** (104.23.225.116, 104.23.225.117,

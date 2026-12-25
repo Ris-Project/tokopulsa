@@ -71,7 +71,7 @@ function degradedNotice(botLabel, versi, urlWeb) {
 // Footer singkat ala footer web — bisa ditambahkan di bawah menu NORMAL
 function footerHtml(botLabel, versi, urlWeb) {
     const v = escHtml(versi || 'v9.87');
-    const web = String(urlWeb || 'tokopulsa.sanx.cloud').replace(/^https?:\/\//, '');
+    const web = String(urlWeb || 'tokopulsa.riswanxproject.workers.dev').replace(/^https?:\/\//, '');
     if (ST.degraded) {
         return `\n${SEP_W}\n🟡 Sistem: MODE TERBATAS (DB gangguan — pulih otomatis) | 📦 ${escHtml(botLabel || 'TOKOPULSA')} ${v}\n🌐 ${escHtml(web)} | © TOKOPULSA VERSI ${v}`;
     }

@@ -4479,10 +4479,10 @@ async function __buyerDegradedReply(ctx, eDb) {
     const adminU = String(ADMIN_USERNAME || '').replace('@', '');
     const kb = [];
     if (adminU) kb.push([Markup.button.url('💬 Chat Admin', `https://t.me/${adminU}`)]);
-    kb.push([Markup.button.url('🌐 Web Toko', String(BOT_USERNAME_FROM_SETING ? 'https://tokopulsa.sanx.cloud' : 'https://tokopulsa.sanx.cloud'))]);
+    kb.push([Markup.button.url('🌐 Web Toko', String(BOT_USERNAME_FROM_SETING ? 'https://tokopulsa.riswanxproject.workers.dev' : 'https://tokopulsa.riswanxproject.workers.dev'))]);
     kb.push([Markup.button.callback('🔄 Coba Lagi', 'v986_coba_lagi')]);
     try {
-        await ctx.reply(__DBG.degradedNotice('TOKO GMAIL', v, 'https://tokopulsa.sanx.cloud'), { parse_mode: 'HTML', reply_markup: Markup.inlineKeyboard(kb), disable_web_page_preview: true });
+        await ctx.reply(__DBG.degradedNotice('TOKO GMAIL', v, 'https://tokopulsa.riswanxproject.workers.dev'), { parse_mode: 'HTML', reply_markup: Markup.inlineKeyboard(kb), disable_web_page_preview: true });
     } catch (e2) {
         try { await ctx.reply('⚠️ Menu belum siap — database toko sedang sibuk. Coba lagi beberapa menit (pulih otomatis).'); } catch (e3) {}
     }

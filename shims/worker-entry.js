@@ -78,7 +78,7 @@ async function doFetchSafe(stub, url, init) {
 //   respons gagal DO, tidak pernah mencegat jalur normal).
 // ============================================================
 const FB_VER = 'v9.87';
-const FB_WEB = 'https://tokopulsa.sanx.cloud';
+const FB_WEB = 'https://tokopulsa.riswanxproject.workers.dev';
 const FB_BOTS_HTML = 'https://t.me/buatgmail2bot · https://t.me/beligmail2bot · https://t.me/OrderDattabot';
 
 function fbEsc(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
