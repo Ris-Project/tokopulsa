@@ -4,8 +4,14 @@ import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -25,6 +31,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -73,16 +80,25 @@ import java.util.List;
  *      45 detik selama layar terbuka — TANPA perlu tap tombol Perbarui.
  *      Harga dihitung server (markup admin + promo) — sama dengan bot.
  *
- * PEMBELIAN & TOP UP langsung DI DALAM APLIKASI — tampilan WEB (2026-12-25):
- *   layar utama adalah HALAMAN TOKO WEB (webkuota) di dalam WebView:
- *   login/daftar pakai No. HP, beli produk (bayar SALDO / QRIS), top up
- *   saldo QRIS, riwayat transaksi — SEMUA seperti di web, TANPA bot
- *   Telegram (permintaan pemilik). Halaman mengenali aplikasi lewat
- *   User-Agent "TokoPulsaAPK" + deep-link ?beli=<kode> / ?topup=1 / ?tab=N.
- *   Tombol "Beli" di katalog bawah membuka halaman beli web (?beli=<kode>).
+ * PEMBELIAN & TOP UP langsung DI DALAM APLIKASI — lewat halaman toko web
+ *   (login/daftar No. HP, bayar SALDO / QRIS, riwayat) — TANPA bot Telegram.
+ *   Halaman web mengenali aplikasi lewat User-Agent "TokoPulsaAPK" +
+ *   deep-link ?beli=<kode> / ?topup=1 / ?tab=N.
  *
- * Catatan tata letak (permintaan pemilik): bar STATUS (total + notifikasi
- * offline) ada DI ATAS daftar, bukan di bawah — supaya selalu terlihat.
+ * 🟩 APK-SHELL (2026-12-25, permintaan pemilik "ala aplikasi BUKAN ala web"):
+ *   layar kini PENUH rasa aplikasi native:
+ *   • BILAH ATAS aplikasi (navy): logo + TokoPulsa + tombol muat ulang.
+ *   • BILAH BAWAH aplikasi 5 tab ikon: Beranda · Toko · Transaksi ·
+ *     Top Up · Akun (ikon digambar native, bukan HTML).
+ *   • Tab BERANDA = dashboard NATIVE (bukan HTML): kartu Top Up Saldo QRIS,
+ *     menu layanan 6 tile (Pulsa/Kuota/PLN/Game/e-Wallet/Masa Aktif),
+ *     pencarian + katalog produk native (bisa offline).
+ *   • Tab lain = halaman toko web di WebView, tapi dalam MODE APLIKASI:
+ *     header/tab-bawah/footer WEB disembunyikan (html[data-apk]) sehingga
+ *     yang tampil hanya konten — navigasi tetap di bilah bawah native.
+ *   • Halaman web mengirim event goTab → TokoPulsa.tab(n) supaya bilah
+ *     bawah ikut berpindah saat pengguna berpindah tab di dalam web.
+ *   Tombol "Beli" di katalog native membuka halaman beli web (?beli=<kode>).
  */
 public class MainActivity extends Activity {
 
@@ -100,7 +116,8 @@ public class MainActivity extends Activity {
     private static final String ASSET_FILE = "toko_default.json";
     private static final String CACHE_FILE = "toko_cache_v1.json";
 
-    // Tema navy-biru (senada aplikasi APTunnel milik pemilik)
+    // Tema navy-biru (senada aplikasi APTunnel milik pemilik) — dipakai
+    // bilah atas/splash; KONTEN aplikasi kini TERANG (senada halaman toko web)
     private static final int C_BG = 0xFF0A0F1E;
     private static final int C_PANEL = 0xE6121D32;
     private static final int C_PANEL_STROKE = 0x4D3E7BFF;
@@ -111,16 +128,45 @@ public class MainActivity extends Activity {
     private static final int C_ORANGE = 0xFFFFB74D;
     private static final int C_PILL_BG = 0xE60C1730;
 
+    // 🟩 palet TERANG konten aplikasi (senada halaman toko web yang putih)
+    private static final int C_HOME_BG = 0xFFF3F6FB;
+    private static final int C_HOME_CARD = 0xFFFFFFFF;
+    private static final int C_HOME_TEXT = 0xFF16233B;
+    private static final int C_HOME_DIM = 0xFF5F7089;
+    private static final int C_HOME_LINE = 0xFFE2E8F2;
+    private static final int C_NAV_INACTIVE = 0xFF93A0B4;
+
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private TextView statusView;
     private TextView updatedView;
     private ProgressBar progress;
-    private Button refreshButton;
+    private ImageView reloadBtn;          // tombol muat ulang di bilah atas
     private EditText searchBox;
     private LinearLayout chipsRow;
     private LinearLayout listContainer;
     private TextView footerInfo;
+
+    // ==== 🟩 APK-SHELL: bilah bawah 5 tab + beranda native ====
+    private static final int TAB_BERANDA = 0;
+    private static final int TAB_TOKO = 1;
+    private static final int TAB_TRANSAKSI = 2;
+    private static final int TAB_TOPUP = 3;
+    private static final int TAB_AKUN = 4;
+    private static final String[] TAB_LABELS = {
+        "Beranda", "Toko", "Transaksi", "Top Up", "Akun"};
+    private int activeTab = TAB_BERANDA;
+    private LinearLayout homeLayer;
+    private ScrollView scrollHome;          // guliran beranda native
+    private LinearLayout bottomNav;
+    private final View[] navItems = new View[5];
+    private final ImageView[] navIcons = new ImageView[5];
+    private final TextView[] navLabels = new TextView[5];
+    private static final int[] NAV_ICON_KIND = {0, 1, 2, 3, 4};       // ikon tab
+    private static final int[] TILE_ICON_KIND = {5, 6, 7, 8, 9, 10};  // ikon tile
+    private static final String[][] TILE_DEFS = {
+        {"pulsa", "Pulsa"}, {"kuota", "Kuota"}, {"pln", "PLN"},
+        {"game", "Game"}, {"ewallet", "e-Wallet"}, {"masaaktif", "Masa Aktif"}};
 
     // ---- data ----
     private final List<Product> allProducts = new ArrayList<Product>();
@@ -181,159 +227,122 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-        try { // 🟩 seperti aplikasi sungguhan: bar status & navigasi senada navy
+        try { // 🟩 seperti aplikasi sungguhan: bar status navy, bar navigasi putih
             getWindow().setStatusBarColor(C_BG);
-            getWindow().setNavigationBarColor(C_BG);
+            getWindow().setNavigationBarColor(Color.WHITE);
         } catch (Throwable ignore) { }
 
         FrameLayout rootF = new FrameLayout(this);
-        rootF.setBackgroundColor(C_BG);
+        rootF.setBackgroundColor(C_HOME_BG);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(12), dp(14), dp(10));
+        LinearLayout appRoot = new LinearLayout(this);
+        appRoot.setOrientation(LinearLayout.VERTICAL);
+        appRoot.setBackgroundColor(C_BG);
 
-        // ==== header: logo toko | judul 2 warna | subjudul ====
-        LinearLayout headerRow = new LinearLayout(this);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        // ==== 🟩 BILAH ATAS aplikasi (navy): logo + TokoPulsa + muat ulang ====
+        appRoot.addView(buildTopBar(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // ==== 🟩 KONTEN: beranda NATIVE | toko web (WebView, mode aplikasi) ====
+        FrameLayout content = new FrameLayout(this);
+        content.setBackgroundColor(C_HOME_BG);
+        buildHomeLayer();
+        content.addView(homeLayer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        buildWebLayer();
+        content.addView(webLayer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        webLayer.setVisibility(View.GONE); // baru tampil saat tab Toko dkk. dibuka
+        appRoot.addView(content, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // ==== 🟩 BILAH BAWAH aplikasi: 5 tab ikon (Beranda..Akun) ====
+        buildBottomNav(appRoot);
+
+        rootF.addView(appRoot, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(rootF);
+
+        // LANGSUNG TAMPIL tanpa internet: katalog bawaan/cache (fallback)
+        showLocalCatalog();
+
+        // OTOMATIS: cek katalog baru saat dibuka (dibatasi 15 detik antar coba)
+        autoRefreshMaybe();
+
+        // 🟩 rasa aplikasi sungguhan: dibuka LANGSUNG di BERANDA NATIVE (tanpa
+        //    menunggu jaringan). Toko web dimuat saat tab Toko/Transaksi/
+        //    Top Up/Akun pertama kali dibuka.
+        updateNavTint();
+    }
+
+    // ==== 🟩 APK-SHELL: bilah atas aplikasi (navy) — logo + nama + muat ulang
+    private LinearLayout buildTopBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(14), dp(9), dp(10), dp(9));
+        bar.setBackgroundColor(C_BG);
 
         int lrid = rid("store_logo");
         if (lrid != 0) {
             ImageView logo = new ImageView(this);
             logo.setImageResource(lrid);
-            headerRow.addView(logo, new LinearLayout.LayoutParams(dp(42), dp(42)));
+            bar.addView(logo, new LinearLayout.LayoutParams(dp(30), dp(30)));
         }
-
-        LinearLayout headCol = new LinearLayout(this);
-        headCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams hclp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        hclp.leftMargin = dp(10);
-        headCol.setLayoutParams(hclp);
 
         TextView title = new TextView(this);
         SpannableString tt = new SpannableString("TokoPulsa");
-        tt.setSpan(new ForegroundColorSpan(C_TEXT), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        tt.setSpan(new ForegroundColorSpan(Color.WHITE), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         tt.setSpan(new ForegroundColorSpan(C_CYAN), 4, 9, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         title.setText(tt);
-        title.setTextSize(22f);
+        title.setTextSize(19f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setShadowLayer(16f, 0f, 0f, C_ACCENT);
-        headCol.addView(title);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = dp(9);
+        title.setLayoutParams(tlp);
+        title.setShadowLayer(10f, 0f, 0f, C_ACCENT);
+        bar.addView(title);
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Pulsa \u2022 Kuota \u2022 PLN \u2022 Game \u2022 E-Wallet\nBeli & top up saldo langsung di aplikasi \u2014 tanpa bot.");
-        subtitle.setTextColor(C_DIM);
-        subtitle.setTextSize(12f);
-        headCol.addView(subtitle);
-
-        headerRow.addView(headCol);
-        root.addView(headerRow);
-
-        // ==== bar STATUS DI ATAS (total + notif) — jangan di bawah! ====
-        statusView = new TextView(this);
-        statusView.setTextColor(C_DIM);
-        statusView.setTextSize(12f);
-        statusView.setGravity(Gravity.CENTER);
-
-        LinearLayout statusPill = new LinearLayout(this);
-        statusPill.setOrientation(LinearLayout.HORIZONTAL);
-        statusPill.setGravity(Gravity.CENTER);
-        GradientDrawable stBg = new GradientDrawable();
-        stBg.setColor(C_PILL_BG);
-        stBg.setCornerRadius(dp(14));
-        stBg.setStroke(dp(1), 0x3D3E7BFF);
-        statusPill.setBackground(stBg);
-        statusPill.setPadding(dp(12), dp(7), dp(12), dp(7));
-        statusPill.addView(statusView, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        stlp.topMargin = dp(10);
-        root.addView(statusPill, stlp);
-
-        // ==== tombol Perbarui (manual; auto-refresh tetap jalan sendiri) ====
-        refreshButton = new Button(this);
-        refreshButton.setText("Perbarui harga & produk");
-        refreshButton.setTextColor(Color.WHITE);
-        refreshButton.setTextSize(14f);
-        refreshButton.setAllCaps(false);
-        GradientDrawable rbBg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{C_ACCENT, 0xFF4C9AFF});
-        rbBg.setCornerRadius(dp(14));
-        rbBg.setStroke(dp(1), 0x669FC6FF);
-        refreshButton.setBackground(rbBg);
-        refreshButton.setMinimumHeight(dp(46));
-        refreshButton.setOnClickListener(new View.OnClickListener() {
+        reloadBtn = new ImageView(this);
+        reloadBtn.setImageDrawable(drawIcon(11, C_TEXT));
+        reloadBtn.setPadding(dp(5), dp(5), dp(5), dp(5));
+        reloadBtn.setContentDescription("Muat ulang");
+        reloadBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                fetchCatalog(true);
+                // Beranda → segarkan katalog native; tab web → muat ulang halaman
+                if (activeTab == TAB_BERANDA) {
+                    fetchCatalog(true);
+                } else {
+                    try { webView.reload(); } catch (Throwable t) { fetchCatalog(true); }
+                }
             }
         });
-        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rblp.topMargin = dp(10);
-        root.addView(refreshButton, rblp);
+        bar.addView(reloadBtn, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        return bar;
+    }
 
-        // ==== 🟩 tombol TOP UP SALDO → halaman web (QRIS) di dalam aplikasi ====
-        Button topupBtn = new Button(this);
-        topupBtn.setText("Top Up Saldo (QRIS)");
-        topupBtn.setTextColor(C_CYAN);
-        topupBtn.setTextSize(14f);
-        topupBtn.setAllCaps(false);
-        GradientDrawable tbBg = new GradientDrawable();
-        tbBg.setColor(C_PANEL);
-        tbBg.setCornerRadius(dp(14));
-        tbBg.setStroke(dp(1), 0x6635CFF5);
-        topupBtn.setBackground(tbBg);
-        topupBtn.setMinimumHeight(dp(46));
-        topupBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                loadStore(STORE_HOME + "?topup=1");
-            }
-        });
-        LinearLayout.LayoutParams tblp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tblp.topMargin = dp(8);
-        root.addView(topupBtn, tblp);
+    // ==== 🟩 APK-SHELL: BERANDA NATIVE — dashboard ala aplikasi belanja
+    //      (kartu saldo, menu layanan 6 tile, pencarian, katalog produk)
+    private void buildHomeLayer() {
+        homeLayer = new LinearLayout(this);
+        homeLayer.setOrientation(LinearLayout.VERTICAL);
+        homeLayer.setBackgroundColor(C_HOME_BG);
 
-        // ==== bar info sumber/tanggal ====
-        updatedView = new TextView(this);
-        updatedView.setTextColor(C_DIM);
-        updatedView.setTextSize(11f);
-        updatedView.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout infoPill = new LinearLayout(this);
-        infoPill.setOrientation(LinearLayout.HORIZONTAL);
-        infoPill.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable ipBg = new GradientDrawable();
-        ipBg.setColor(C_PILL_BG);
-        ipBg.setCornerRadius(dp(16));
-        ipBg.setStroke(dp(1), C_PANEL_STROKE);
-        infoPill.setBackground(ipBg);
-        infoPill.setPadding(dp(12), dp(6), dp(12), dp(6));
-        infoPill.addView(updatedView, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams iplp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        iplp.topMargin = dp(8);
-        root.addView(infoPill, iplp);
-
-        // ==== pencarian ====
+        // ==== pencarian (tetap terlihat di atas, seperti aplikasi belanja) ====
         searchBox = new EditText(this);
         searchBox.setHint("Cari produk / operator (mis. Telkomsel, Kuota, PLN)");
-        searchBox.setHintTextColor(C_DIM);
-        searchBox.setTextColor(C_TEXT);
+        searchBox.setHintTextColor(C_HOME_DIM);
+        searchBox.setTextColor(C_HOME_TEXT);
         searchBox.setTextSize(13f);
         searchBox.setMaxLines(1);
         searchBox.setSingleLine(true);
         searchBox.setPadding(dp(12), dp(9), dp(12), dp(9));
         GradientDrawable sbBg = new GradientDrawable();
-        sbBg.setColor(0xE60C1730);
-        sbBg.setCornerRadius(dp(12));
-        sbBg.setStroke(dp(1), C_PANEL_STROKE);
+        sbBg.setColor(C_HOME_CARD);
+        sbBg.setCornerRadius(dp(13));
+        sbBg.setStroke(dp(1), C_HOME_LINE);
         searchBox.setBackground(sbBg);
         searchBox.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
@@ -346,73 +355,488 @@ public class MainActivity extends Activity {
         });
         LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sblp.topMargin = dp(8);
-        root.addView(searchBox, sblp);
+        sblp.leftMargin = dp(12);
+        sblp.rightMargin = dp(12);
+        sblp.topMargin = dp(10);
+        homeLayer.addView(searchBox, sblp);
 
         // ==== chip kategori (horizontal) ====
         HorizontalScrollView chipsScroll = new HorizontalScrollView(this);
         chipsScroll.setHorizontalScrollBarEnabled(false);
+        chipsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         chipsRow = new LinearLayout(this);
         chipsRow.setOrientation(LinearLayout.HORIZONTAL);
         chipsScroll.addView(chipsRow, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams cslp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cslp.leftMargin = dp(12);
+        cslp.rightMargin = dp(12);
         cslp.topMargin = dp(8);
-        root.addView(chipsScroll, cslp);
+        homeLayer.addView(chipsScroll, cslp);
 
         // ==== spinner (hanya tampil saat benar-benar mengambil data) ====
         progress = new ProgressBar(this);
         progress.setVisibility(View.GONE);
-        root.addView(progress, new LinearLayout.LayoutParams(
+        homeLayer.addView(progress, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(24)));
 
+        // ==== isi beranda (dapat digulir) ====
+        scrollHome = new ScrollView(this);
+        scrollHome.setVerticalScrollBarEnabled(false);
+        scrollHome.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding(dp(12), 0, dp(12), dp(10));
+
+        // bar status DI ATAS daftar (total + notif offline) — permintaan pemilik
+        statusView = new TextView(this);
+        statusView.setTextColor(C_HOME_DIM);
+        statusView.setTextSize(11.5f);
+        statusView.setGravity(Gravity.CENTER);
+        LinearLayout statusPill = new LinearLayout(this);
+        statusPill.setOrientation(LinearLayout.HORIZONTAL);
+        statusPill.setGravity(Gravity.CENTER);
+        GradientDrawable stBg = new GradientDrawable();
+        stBg.setColor(C_HOME_CARD);
+        stBg.setCornerRadius(dp(14));
+        stBg.setStroke(dp(1), C_HOME_LINE);
+        statusPill.setBackground(stBg);
+        statusPill.setPadding(dp(12), dp(8), dp(12), dp(8));
+        statusPill.addView(statusView, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stlp.topMargin = dp(10);
+        inner.addView(statusPill, stlp);
+
+        // ==== kartu hero: Saldo & Top Up QRIS → tab Top Up ====
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(16), dp(14), dp(14), dp(14));
+        GradientDrawable heroBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFF1E4FE0, 0xFF2E6BFF});
+        heroBg.setCornerRadius(dp(18));
+        hero.setBackground(heroBg);
+        hero.setClickable(true);
+        LinearLayout heroCol = new LinearLayout(this);
+        heroCol.setOrientation(LinearLayout.VERTICAL);
+        TextView ht = new TextView(this);
+        ht.setText("Saldo & Top Up QRIS");
+        ht.setTextColor(Color.WHITE);
+        ht.setTextSize(15.5f);
+        ht.setTypeface(Typeface.DEFAULT_BOLD);
+        heroCol.addView(ht);
+        TextView hs = new TextView(this);
+        hs.setText("Beli pulsa, kuota & PPOB pakai saldo \u2014 bayar cepat pakai QRIS");
+        hs.setTextColor(0xB8FFFFFF);
+        hs.setTextSize(11f);
+        hs.setPadding(0, dp(3), dp(6), 0);
+        heroCol.addView(hs);
+        hero.addView(heroCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView heroBtn = new TextView(this);
+        heroBtn.setText("Isi Saldo");
+        heroBtn.setTextColor(C_ACCENT);
+        heroBtn.setTextSize(12.5f);
+        heroBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable hb = new GradientDrawable();
+        hb.setColor(Color.WHITE);
+        hb.setCornerRadius(dp(14));
+        heroBtn.setBackground(hb);
+        heroBtn.setPadding(dp(14), dp(8), dp(14), dp(9));
+        hero.addView(heroBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        hero.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectTab(TAB_TOPUP);
+            }
+        });
+        LinearLayout.LayoutParams hel = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hel.topMargin = dp(10);
+        inner.addView(hero, hel);
+
+        // ==== menu layanan: 6 tile kategori (ikon digambar native) ====
+        TextView mlabel = new TextView(this);
+        mlabel.setText("Menu Layanan");
+        mlabel.setTextColor(C_HOME_TEXT);
+        mlabel.setTextSize(13f);
+        mlabel.setTypeface(Typeface.DEFAULT_BOLD);
+        mlabel.setPadding(dp(2), dp(14), 0, 0);
+        inner.addView(mlabel);
+
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < TILE_DEFS.length; i++) {
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setPadding(dp(4), dp(11), dp(4), dp(10));
+            GradientDrawable tbg = new GradientDrawable();
+            tbg.setColor(C_HOME_CARD);
+            tbg.setCornerRadius(dp(16));
+            tbg.setStroke(dp(1), C_HOME_LINE);
+            tile.setBackground(tbg);
+            tile.setClickable(true);
+
+            ImageView tic = new ImageView(this);
+            tic.setImageDrawable(drawIcon(TILE_ICON_KIND[i], C_ACCENT));
+            tile.addView(tic, new LinearLayout.LayoutParams(dp(24), dp(24)));
+
+            TextView tlab = new TextView(this);
+            tlab.setText(TILE_DEFS[i][1]);
+            tlab.setTextColor(C_HOME_TEXT);
+            tlab.setTextSize(10.5f);
+            tlab.setPadding(0, dp(5), 0, 0);
+            tile.addView(tlab, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            final String code = TILE_DEFS[i][0];
+            tile.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    // tile menu → saring katalog native per kategori
+                    selectedCategory = code;
+                    renderChips();
+                    renderLimit = PAGE;
+                    renderList();
+                    try { scrollHome.smoothScrollBy(0, dp(150)); } catch (Throwable ignore) { }
+                }
+            });
+
+            LinearLayout.LayoutParams tlp2 = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i % 3 != 0) tlp2.leftMargin = dp(8);
+            if (i < 3) row1.addView(tile, tlp2); else row2.addView(tile, tlp2);
+        }
+        LinearLayout.LayoutParams r1lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        r1lp.topMargin = dp(8);
+        inner.addView(row1, r1lp);
+        LinearLayout.LayoutParams r2lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        r2lp.topMargin = dp(8);
+        inner.addView(row2, r2lp);
+
+        // ==== bar info sumber/tanggal katalog ====
+        updatedView = new TextView(this);
+        updatedView.setTextColor(C_HOME_DIM);
+        updatedView.setTextSize(10.5f);
+        updatedView.setGravity(Gravity.CENTER_VERTICAL);
+        updatedView.setPadding(dp(2), dp(12), 0, 0);
+        inner.addView(updatedView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         // ==== daftar produk ====
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(true);
         listContainer = new LinearLayout(this);
         listContainer.setOrientation(LinearLayout.VERTICAL);
         listContainer.setPadding(0, dp(6), 0, dp(6));
-        scroll.addView(listContainer, new ViewGroup.LayoutParams(
+        inner.addView(listContainer, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams sclp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        sclp.topMargin = dp(2);
-        root.addView(scroll, sclp);
 
         // ==== footer: cara beli + tautan ====
         footerInfo = new TextView(this);
-        footerInfo.setTextSize(11f);
-        footerInfo.setTextColor(C_DIM);
+        footerInfo.setTextSize(10.5f);
+        footerInfo.setTextColor(C_HOME_DIM);
         footerInfo.setGravity(Gravity.CENTER);
-        footerInfo.setPadding(dp(6), dp(4), dp(6), dp(2));
+        footerInfo.setPadding(dp(6), dp(6), dp(6), dp(2));
         footerInfo.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                loadStore(STORE_HOME);
+                selectTab(TAB_TOKO);
             }
         });
-        root.addView(footerInfo, new LinearLayout.LayoutParams(
+        inner.addView(footerInfo, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        rootF.addView(root, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        scrollHome.addView(inner, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        homeLayer.addView(scrollHome, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+    }
 
-        // ==== 🟩 WEB-SHELL: layer toko web (WebView) DI ATAS katalog —
-        //      layar utama = halaman web; katalog native = darurat offline ====
-        buildWebLayer();
-        rootF.addView(webLayer, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        setContentView(rootF);
+    // ==== 🟩 APK-SHELL: bilah bawah aplikasi — 5 tab ikon + label
+    private void buildBottomNav(LinearLayout appRoot) {
+        View line = new View(this);
+        line.setBackgroundColor(C_HOME_LINE);
+        appRoot.addView(line, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
-        // LANGSUNG TAMPIL tanpa internet: katalog bawaan/cache (fallback)
-        showLocalCatalog();
+        bottomNav = new LinearLayout(this);
+        bottomNav.setOrientation(LinearLayout.HORIZONTAL);
+        bottomNav.setBackgroundColor(Color.WHITE);
+        bottomNav.setPadding(dp(2), dp(7), dp(2), dp(7));
 
-        // OTOMATIS: cek katalog baru saat dibuka (dibatasi 15 detik antar coba)
-        autoRefreshMaybe();
+        for (int i = 0; i < TAB_LABELS.length; i++) {
+            LinearLayout it = new LinearLayout(this);
+            it.setOrientation(LinearLayout.VERTICAL);
+            it.setGravity(Gravity.CENTER);
 
-        // 🟩 BUKA TOKO WEB (layar utama): login, beli, top up — seperti di web
-        loadStore(STORE_HOME);
+            ImageView ic = new ImageView(this);
+            navIcons[i] = ic;
+            it.addView(ic, new LinearLayout.LayoutParams(dp(23), dp(23)));
+
+            TextView lb = new TextView(this);
+            lb.setText(TAB_LABELS[i]);
+            lb.setTextSize(10f);
+            lb.setPadding(0, dp(3), 0, 0);
+            navLabels[i] = lb;
+            it.addView(lb, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            final int idx = i;
+            it.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectTab(idx);
+                }
+            });
+            navItems[i] = it;
+            bottomNav.addView(it, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        }
+        appRoot.addView(bottomNav, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    // pewarnaan tab aktif/nonaktif (ikon + label digambar ulang)
+    private void updateNavTint() {
+        for (int i = 0; i < TAB_LABELS.length; i++) {
+            boolean on = (i == activeTab);
+            int col = on ? C_ACCENT : C_NAV_INACTIVE;
+            navIcons[i].setImageDrawable(drawIcon(NAV_ICON_KIND[i], col));
+            navLabels[i].setTextColor(col);
+            navLabels[i].setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        }
+        if (reloadBtn != null) reloadBtn.setImageDrawable(drawIcon(11, C_TEXT));
+    }
+
+    // ==== 🟩 APK-SHELL: pindah tab bilah bawah ====
+    private void selectTab(int tab) {
+        selectTab(tab, storeUrlForTab(tab));
+    }
+
+    private void selectTab(int tab, String targetUrl) {
+        activeTab = tab;
+        updateNavTint();
+        if (tab == TAB_BERANDA) {
+            homeLayer.setVisibility(View.VISIBLE);
+            webLayer.setVisibility(View.GONE);
+            webLayerOn = false;
+            if (webView != null) { try { webView.onPause(); } catch (Throwable ignore) { } }
+            return;
+        }
+        homeLayer.setVisibility(View.GONE);
+        webLayer.setVisibility(View.VISIBLE);
+        webLayerOn = true;
+        if (webView != null) { try { webView.onResume(); } catch (Throwable ignore) { } }
+        // toko web: muat sekali per target — tab yang sama tidak dimuat ulang
+        if (targetUrl != null && !targetUrl.equals(currentStoreUrl)) {
+            loadStore(targetUrl);
+        }
+    }
+
+    // URL halaman toko per tab (deep-link web yang sudah ada)
+    private String storeUrlForTab(int tab) {
+        if (tab == TAB_TRANSAKSI) return STORE_HOME + "?tab=1";
+        if (tab == TAB_TOPUP) return STORE_HOME + "?topup=1";
+        if (tab == TAB_AKUN) return STORE_HOME + "?tab=3";
+        return STORE_HOME;
+    }
+
+    // URL halaman web → index tab bilah bawah (sinkron highlight)
+    private int tabFromUrl(String url) {
+        try {
+            Uri u = Uri.parse(url);
+            String host = u.getHost();
+            if (host == null) return -1;
+            boolean ours = host.equals("toko.pulsax.my.id")
+                    || host.equals("tokopulsa.riswanxproject.workers.dev")
+                    || host.equals("tokopulsa.sanx.cloud");
+            if (!ours) return -1;
+            String q = u.getQuery();
+            if (q != null && q.length() > 0) {
+                if (q.contains("beli=")) return TAB_TOKO;
+                if (q.contains("topup=1")) return TAB_TOPUP;
+                if (q.contains("tab=1")) return TAB_TRANSAKSI;
+                if (q.contains("tab=3")) return TAB_AKUN;
+                if (q.contains("tab=")) return TAB_TOKO;
+            }
+            return TAB_TOKO;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** Ikon garis (outline) digambar NATIVE via Canvas — bilah bawah,
+     *  menu layanan & tombol muat ulang. Tanpa file gambar tambahan. */
+    private BitmapDrawable drawIcon(int kind, int color) {
+        int s = dp(26);
+        Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(color);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(dp(2));
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        float u = s / 24f;
+        Path pa = new Path();
+
+        switch (kind) {
+            case 0: // Beranda — rumah
+                pa.moveTo(3.5f * u, 10.2f * u);
+                pa.lineTo(12f * u, 3.6f * u);
+                pa.lineTo(20.5f * u, 10.2f * u);
+                pa.moveTo(5.6f * u, 9.4f * u);
+                pa.lineTo(5.6f * u, 20.4f * u);
+                pa.lineTo(18.4f * u, 20.4f * u);
+                pa.lineTo(18.4f * u, 9.4f * u);
+                pa.moveTo(9.6f * u, 20.4f * u);
+                pa.lineTo(9.6f * u, 14.2f * u);
+                pa.lineTo(14.4f * u, 14.2f * u);
+                pa.lineTo(14.4f * u, 20.4f * u);
+                c.drawPath(pa, p);
+                break;
+            case 1: // Toko — tas belanja
+                pa.moveTo(5f * u, 8f * u);
+                pa.lineTo(19f * u, 8f * u);
+                pa.lineTo(20f * u, 20.2f * u);
+                pa.lineTo(4f * u, 20.2f * u);
+                pa.close();
+                c.drawPath(pa, p);
+                Path hd = new Path();
+                hd.moveTo(8.8f * u, 10.8f * u);
+                hd.lineTo(8.8f * u, 6.8f * u);
+                hd.quadTo(8.8f * u, 3.8f * u, 12f * u, 3.8f * u);
+                hd.quadTo(15.2f * u, 3.8f * u, 15.2f * u, 6.8f * u);
+                hd.lineTo(15.2f * u, 10.8f * u);
+                c.drawPath(hd, p);
+                break;
+            case 2: // Transaksi — nota
+                pa.moveTo(6.6f * u, 3.6f * u);
+                pa.lineTo(17.4f * u, 3.6f * u);
+                pa.lineTo(17.4f * u, 20.4f * u);
+                pa.lineTo(15.2f * u, 18.7f * u);
+                pa.lineTo(12f * u, 20.4f * u);
+                pa.lineTo(8.8f * u, 18.7f * u);
+                pa.lineTo(6.6f * u, 20.4f * u);
+                pa.close();
+                c.drawPath(pa, p);
+                Path tl = new Path();
+                tl.moveTo(9.4f * u, 8.2f * u);
+                tl.lineTo(14.6f * u, 8.2f * u);
+                tl.moveTo(9.4f * u, 11.8f * u);
+                tl.lineTo(14.6f * u, 11.8f * u);
+                c.drawPath(tl, p);
+                break;
+            case 3: // Top Up — dompet
+                pa.addRoundRect(new RectF(3.6f * u, 6f * u, 20.4f * u, 18.2f * u),
+                        2.6f * u, 2.6f * u, Path.Direction.CW);
+                c.drawPath(pa, p);
+                Path wf = new Path();
+                wf.moveTo(3.6f * u, 9.6f * u);
+                wf.lineTo(20.4f * u, 9.6f * u);
+                c.drawPath(wf, p);
+                Path wc = new Path();
+                wc.addCircle(15.4f * u, 13.9f * u, 1.5f * u, Path.Direction.CW);
+                c.drawPath(wc, p);
+                break;
+            case 4: // Akun — orang
+                pa.addCircle(12f * u, 8f * u, 3.5f * u, Path.Direction.CW);
+                c.drawPath(pa, p);
+                Path sh = new Path();
+                sh.moveTo(4.8f * u, 20.4f * u);
+                sh.quadTo(4.8f * u, 15f * u, 12f * u, 15f * u);
+                sh.quadTo(19.2f * u, 15f * u, 19.2f * u, 20.4f * u);
+                c.drawPath(sh, p);
+                break;
+            case 5: // Pulsa — HP
+                pa.addRoundRect(new RectF(7f * u, 2.8f * u, 17f * u, 21.2f * u),
+                        2.2f * u, 2.2f * u, Path.Direction.CW);
+                c.drawPath(pa, p);
+                Path pd = new Path();
+                pd.addCircle(12f * u, 18f * u, 1f * u, Path.Direction.CW);
+                c.drawPath(pd, p);
+                break;
+            case 6: // Kuota — bola dunia
+                pa.addCircle(12f * u, 12f * u, 8.4f * u, Path.Direction.CW);
+                c.drawPath(pa, p);
+                Path gl = new Path();
+                gl.moveTo(3.6f * u, 12f * u);
+                gl.lineTo(20.4f * u, 12f * u);
+                gl.addOval(new RectF(7.4f * u, 3.6f * u, 16.6f * u, 20.4f * u),
+                        Path.Direction.CW);
+                c.drawPath(gl, p);
+                break;
+            case 7: // PLN — petir
+                pa.moveTo(13.2f * u, 2.6f * u);
+                pa.lineTo(5.8f * u, 13.4f * u);
+                pa.lineTo(11f * u, 13.4f * u);
+                pa.lineTo(9.6f * u, 21.4f * u);
+                pa.lineTo(18.2f * u, 10.6f * u);
+                pa.lineTo(12.2f * u, 10.6f * u);
+                pa.close();
+                c.drawPath(pa, p);
+                break;
+            case 8: // Game — gamepad
+                pa.addRoundRect(new RectF(3f * u, 8.2f * u, 21f * u, 17f * u),
+                        4.4f * u, 4.4f * u, Path.Direction.CW);
+                c.drawPath(pa, p);
+                Path g1 = new Path();
+                g1.moveTo(7.6f * u, 10.8f * u);
+                g1.lineTo(7.6f * u, 14.4f * u);
+                g1.moveTo(5.8f * u, 12.6f * u);
+                g1.lineTo(9.4f * u, 12.6f * u);
+                c.drawPath(g1, p);
+                Paint pf = new Paint(p);
+                pf.setStyle(Paint.Style.FILL);
+                c.drawCircle(14.6f * u, 12.6f * u, 1.1f * u, pf);
+                c.drawCircle(17.2f * u, 14.4f * u, 1.1f * u, pf);
+                break;
+            case 9: // e-Wallet — kartu
+                pa.addRoundRect(new RectF(3.6f * u, 5.6f * u, 20.4f * u, 18.4f * u),
+                        2.4f * u, 2.4f * u, Path.Direction.CW);
+                c.drawPath(pa, p);
+                Path el = new Path();
+                el.moveTo(3.6f * u, 10f * u);
+                el.lineTo(20.4f * u, 10f * u);
+                el.moveTo(6.6f * u, 14.6f * u);
+                el.lineTo(11f * u, 14.6f * u);
+                c.drawPath(el, p);
+                break;
+            case 10: // Masa Aktif — jam
+                pa.addCircle(12f * u, 12f * u, 8.4f * u, Path.Direction.CW);
+                c.drawPath(pa, p);
+                Path ch = new Path();
+                ch.moveTo(12f * u, 7.4f * u);
+                ch.lineTo(12f * u, 12f * u);
+                ch.lineTo(15.8f * u, 14.2f * u);
+                c.drawPath(ch, p);
+                break;
+            case 11: // muat ulang — panah putar
+                RectF arc = new RectF(4.4f * u, 4.4f * u, 19.6f * u, 19.6f * u);
+                c.drawArc(arc, 322f, 296f, false, p);
+                float tipX = 12f * u;
+                float tipY = 4.4f * u;
+                Path a1 = new Path();
+                a1.moveTo(tipX, tipY);
+                a1.lineTo(tipX - 2.7f * u, tipY + 1.3f * u);
+                a1.moveTo(tipX, tipY);
+                a1.lineTo(tipX - 2.7f * u, tipY - 1.3f * u);
+                c.drawPath(a1, p);
+                break;
+            default:
+                pa.addCircle(12f * u, 12f * u, 8f * u, Path.Direction.CW);
+                c.drawPath(pa, p);
+        }
+        return new BitmapDrawable(getResources(), bmp);
     }
 
     @Override
@@ -433,12 +857,15 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // tombol back: di dalam toko web → mundur satu halaman web dulu;
-        // di halaman paling awal → tekan 2x untuk keluar (seperti app sungguhan)
-        if (webLayerOn && webView != null) {
+        // 🟩 aplikasi sungguhan: di tab toko web → mundur satu halaman web dulu;
+        //    sudah di halaman awal → balik ke BERANDA native;
+        //    di Beranda → tekan 2x untuk keluar
+        if (activeTab != TAB_BERANDA && webView != null) {
             try {
                 if (webView.canGoBack()) { webView.goBack(); return; }
             } catch (Throwable ignore) { }
+            selectTab(TAB_BERANDA);
+            return;
         }
         long now = System.currentTimeMillis();
         if (now - lastBackAt < 2000L) {
@@ -564,7 +991,7 @@ public class MainActivity extends Activity {
             if (json != null) {
                 parseCatalog(json);
                 hasLocal = true;
-                statusView.setTextColor(C_DIM);
+                statusView.setTextColor(C_HOME_DIM);
                 updatedView.setText("Sumber: " + source
                         + (catalogUpdated.length() > 0 ? "  |  Data: " + catalogUpdated : ""));
                 renderChips();
@@ -659,8 +1086,10 @@ public class MainActivity extends Activity {
 
     private void setBusy(boolean busy) {
         progress.setVisibility(busy ? View.VISIBLE : View.GONE);
-        refreshButton.setEnabled(!busy);
-        refreshButton.setText(busy ? "Memuat..." : "Perbarui harga & produk");
+        if (reloadBtn != null) {
+            reloadBtn.setEnabled(!busy);
+            reloadBtn.setAlpha(busy ? 0.45f : 1f);
+        }
     }
 
     private void fetchCatalog(final boolean manual) {
@@ -669,7 +1098,7 @@ public class MainActivity extends Activity {
                     .edit().putLong("last_attempt", System.currentTimeMillis()).apply();
         } catch (Throwable ignore) { }
         setBusy(true);
-        statusView.setTextColor(C_DIM);
+        statusView.setTextColor(C_HOME_DIM);
         statusView.setText(manual ? "Mengambil katalog terbaru dari server..." : "Cek katalog terbaru...");
         new Thread(new Runnable() {
             @Override
@@ -709,7 +1138,7 @@ public class MainActivity extends Activity {
                             parseCatalog(fBody);
                             saveCache(fBody);
                             hasLocal = true;
-                            statusView.setTextColor(C_DIM);
+                            statusView.setTextColor(C_HOME_DIM);
                             updatedView.setText("Sumber: " + fSource
                                     + (catalogUpdated.length() > 0 ? "  |  Data: " + catalogUpdated : ""));
                             renderChips();
@@ -775,12 +1204,12 @@ public class MainActivity extends Activity {
         chip.setText(label);
         chip.setTextSize(12f);
         chip.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        chip.setTextColor(active ? Color.WHITE : C_DIM);
+        chip.setTextColor(active ? Color.WHITE : C_HOME_DIM);
         chip.setPadding(dp(14), dp(7), dp(14), dp(7));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(16));
-        bg.setColor(active ? C_ACCENT : C_PILL_BG);
-        bg.setStroke(dp(1), active ? 0x669FC6FF : C_PANEL_STROKE);
+        bg.setColor(active ? C_ACCENT : C_HOME_CARD);
+        bg.setStroke(dp(1), active ? C_ACCENT : C_HOME_LINE);
         chip.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -824,7 +1253,7 @@ public class MainActivity extends Activity {
                 empty.setText(query.length() > 0
                         ? ("Tidak ada produk cocok untuk \u201C" + query + "\u201D.")
                         : "Belum ada produk di kategori ini.");
-                empty.setTextColor(C_DIM);
+                empty.setTextColor(C_HOME_DIM);
                 empty.setTextSize(14f);
                 empty.setGravity(Gravity.CENTER);
                 empty.setPadding(0, dp(24), 0, 0);
@@ -844,7 +1273,7 @@ public class MainActivity extends Activity {
         if (end < list.size()) {
             TextView more = new TextView(this);
             more.setText("Tampilkan " + Math.min(PAGE, list.size() - end) + " lagi (" + (list.size() - end) + " tersisa)");
-            more.setTextColor(C_CYAN);
+            more.setTextColor(C_ACCENT);
             more.setTextSize(13f);
             more.setTypeface(Typeface.DEFAULT_BOLD);
             more.setGravity(Gravity.CENTER);
@@ -861,7 +1290,7 @@ public class MainActivity extends Activity {
         }
         int totalShown = end;
         if (query.length() > 0 || selectedCategory.length() > 0) {
-            statusView.setTextColor(C_DIM);
+            statusView.setTextColor(C_HOME_DIM);
             statusView.setText("Total: " + totalShown + " dari " + allProducts.size()
                     + " produk ditampilkan. Tombol Beli membuka halaman beli toko.");
         }
@@ -874,9 +1303,9 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(dp(13), dp(11), dp(13), dp(11));
         GradientDrawable panel = new GradientDrawable();
-        panel.setColor(C_PANEL);
+        panel.setColor(C_HOME_CARD);
         panel.setCornerRadius(dp(14));
-        panel.setStroke(dp(1), C_PANEL_STROKE);
+        panel.setStroke(dp(1), C_HOME_LINE);
         row.setBackground(panel);
         row.setClickable(true);
         row.setFocusable(true);
@@ -889,21 +1318,21 @@ public class MainActivity extends Activity {
         TextView op = new TextView(this);
         String opTxt = p.operator.length() > 0 ? p.operator : p.category;
         op.setText(opTxt.length() > 18 ? opTxt.substring(0, 18) : opTxt);
-        op.setTextColor(C_TEXT);
+        op.setTextColor(C_ACCENT);
         op.setTextSize(11f);
         op.setTypeface(Typeface.DEFAULT_BOLD);
         op.setPadding(dp(9), dp(3), dp(9), dp(4));
         GradientDrawable opBg = new GradientDrawable();
         opBg.setCornerRadius(dp(10));
-        opBg.setColor(0x332E6BFF);
-        opBg.setStroke(dp(1), 0x553E7BFF);
+        opBg.setColor(0x142E6BFF);
+        opBg.setStroke(dp(1), 0x332E6BFF);
         op.setBackground(opBg);
         head.addView(op, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView name = new TextView(this);
         name.setText(p.name);
-        name.setTextColor(C_TEXT);
+        name.setTextColor(C_HOME_TEXT);
         name.setTextSize(14f);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         name.setMaxLines(2);
@@ -919,7 +1348,7 @@ public class MainActivity extends Activity {
         if (p.desc.length() > 0 && !p.desc.equals(p.name)) {
             TextView desc = new TextView(this);
             desc.setText(p.desc);
-            desc.setTextColor(C_DIM);
+            desc.setTextColor(C_HOME_DIM);
             desc.setTextSize(11f);
             desc.setMaxLines(2);
             desc.setEllipsize(TextUtils.TruncateAt.END);
@@ -935,7 +1364,7 @@ public class MainActivity extends Activity {
 
         TextView price = new TextView(this);
         price.setText(rp(p.price));
-        price.setTextColor(C_CYAN);
+        price.setTextColor(C_ACCENT);
         price.setTextSize(16f);
         price.setTypeface(Typeface.DEFAULT_BOLD);
         priceRow.addView(price, new LinearLayout.LayoutParams(
@@ -946,7 +1375,7 @@ public class MainActivity extends Activity {
             SpannableString ss = new SpannableString(rp(p.priceBase));
             ss.setSpan(new StrikethroughSpan(), 0, ss.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             base.setText(ss);
-            base.setTextColor(C_DIM);
+            base.setTextColor(C_HOME_DIM);
             base.setTextSize(12f);
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -962,7 +1391,7 @@ public class MainActivity extends Activity {
             tag.setPadding(dp(8), dp(2), dp(8), dp(3));
             GradientDrawable tBg = new GradientDrawable();
             tBg.setCornerRadius(dp(9));
-            tBg.setColor(0x33FFB74D);
+            tBg.setColor(0x1AFFB74D);
             tag.setBackground(tBg);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -976,7 +1405,7 @@ public class MainActivity extends Activity {
 
         // tombol BELI → buka halaman web toko DI DALAM aplikasi (bukan bot)
         TextView beli = new TextView(this);
-        beli.setText("BELI \u2014 langsung di aplikasi (saldo / QRIS)");
+        beli.setText("Beli Sekarang \u2014 saldo / QRIS");
         beli.setTextColor(Color.WHITE);
         beli.setTextSize(13f);
         beli.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1070,6 +1499,13 @@ public class MainActivity extends Activity {
                 mainNavUrl = url;      // URL utama terakhir (utk bedakan error sub-resource)
                 webLoadFailed = false;
                 cancelChallengeWait();
+                // 🟩 sinkron highlight bilah bawah dengan halaman yang dimuat
+                //    (?beli=/?topup=1/?tab=N pada server toko kita)
+                int t = tabFromUrl(url);
+                if (t >= 0 && t != activeTab && activeTab != TAB_BERANDA) {
+                    activeTab = t;
+                    updateNavTint();
+                }
                 super.onPageStarted(view, url, favicon);
             }
 
@@ -1143,6 +1579,25 @@ public class MainActivity extends Activity {
             }
         });
         webView.setWebChromeClient(new WebChromeClient());
+        // 🟩 APK-SHELL: jembatan JS — halaman web melapor goTab(n) → bilah bawah
+        //    native ikut berpindah (tab web: 0=beranda,1=transaksi,3=akun).
+        try {
+            webView.addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public void tab(final int n) {
+                    final int t = (n == 1) ? TAB_TRANSAKSI : (n == 3) ? TAB_AKUN : TAB_TOKO;
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (activeTab != TAB_BERANDA && activeTab != t) {
+                                activeTab = t;
+                                updateNavTint();
+                            }
+                        }
+                    });
+                }
+            }, "TokoPulsa");
+        } catch (Throwable ignore) { }
         webView.setDownloadListener(new DownloadListener() {
             @Override
             public void onDownloadStart(String url, String ua, String cd, String mime, long len) {
@@ -1285,7 +1740,8 @@ public class MainActivity extends Activity {
         katalog.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showCatalogLayer();
+                // 🟩 katalog offline = BERANDA native (dashboard aplikasi)
+                selectTab(TAB_BERANDA);
             }
         });
         webErrBox.addView(katalog);
@@ -1401,11 +1857,9 @@ public class MainActivity extends Activity {
     }
 
     private void showCatalogLayer() {
-        if (webLayer == null) return;
-        webLayer.setVisibility(View.GONE);
-        webLayerOn = false;
-        try { webView.onPause(); } catch (Throwable ignore) { }
-        Toast.makeText(this, "Mode katalog offline \u2014 toko penuh kembali saat online", Toast.LENGTH_SHORT).show();
+        // 🟩 kini = kembali ke BERANDA native (dashboard aplikasi)
+        selectTab(TAB_BERANDA);
+        Toast.makeText(this, "Katalog native \u2014 toko penuh tersedia di tab Toko saat online", Toast.LENGTH_SHORT).show();
     }
 
     // Buka URL di aplikasi luar (WhatsApp / Telegram / browser / unduhan)
@@ -1419,9 +1873,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    // 🟩 tombol BELI di katalog offline → halaman web toko DI DALAM aplikasi
-    //    (tampilan pembelian persis seperti di web: bayar saldo / QRIS).
+    // 🟩 tombol BELI di katalog native → halaman web toko DI DALAM aplikasi
+    //    (tampilan pembelian persis seperti di web: bayar saldo / QRIS) —
+    //    otomatis pindah ke tab TOKO.
     private void openBuyInStore(String productCode) {
-        loadStore(STORE_HOME + "?beli=" + Uri.encode(productCode == null ? "" : productCode));
+        selectTab(TAB_TOKO, STORE_HOME + "?beli=" + Uri.encode(productCode == null ? "" : productCode));
     }
 }

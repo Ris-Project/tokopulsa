@@ -82,6 +82,13 @@ unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "riswanxproject.workers.dev
   || { echo "::error::URL server cadangan (riswanxproject.workers.dev) tidak ada di dex"; exit 1; }
 unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "beli=" \
   || { echo "::error::deep-link beli (halaman web) tidak ada di dex"; exit 1; }
+# 🟩 APK-SHELL (rasa aplikasi native): bilah bawah + beranda native wajib ada
+unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "Menu Layanan" \
+  || { echo "::error::beranda native (Menu Layanan) tidak ada di dex"; exit 1; }
+unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "Isi Saldo" \
+  || { echo "::error::kartu Top Up QRIS (Isi Saldo) tidak ada di dex"; exit 1; }
+unzip -p "$OUT/TokoPulsa.apk" classes.dex | grep -aq "tab=1" \
+  || { echo "::error::tab Transaksi (?tab=1) tidak ada di dex"; exit 1; }
 
 echo "== SELESAI =="
 ls -la "$OUT/TokoPulsa.apk"
