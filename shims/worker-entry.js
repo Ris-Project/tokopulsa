@@ -39,6 +39,17 @@ function getStub(env) {
 // tersebut tidak tertangkap di route /health & /setup -> Cloudflare
 // menampilkan "error code: 1101" TANPA penyebab. Kini penyebab ASLI
 // dikembalikan sebagai JSON sehingga bisa dilihat langsung dari browser.
+// 🟩 FIX-WEB-POST (2026-12-25): dulu blok webkuota & /api/toko meneruskan
+//   request ke DO dengan body: undefined → SEMUA POST web (auth/register,
+//   auth/login, lupa sandi, top up saldo, beli pakai saldo, dll.) tiba di
+//   DO TANPA isi → readJsonBody() → {} → "Nomor HP tidak valid. Gunakan
+//   format 08xxxxxxxxxx." padahal nomor benar. Sekarang body POST/PUT/
+//   DELETE diteruskan utuh (pola sama dengan blok /webhook).
+async function readForwardBody(request) {
+  if (request.method === 'GET' || request.method === 'HEAD') return undefined;
+  try { return await request.text(); } catch (e) { return undefined; }
+}
+
 async function doFetchSafe(stub, url, init) {
   try {
     return await stub.fetch(url, init);
@@ -660,7 +671,7 @@ async function handleRequest(request, env, ctx) {
   //   untuk pembelian & top up, plus tetap bisa dibuka di browser.
   if (url.pathname === '/apk' || url.pathname === '/apk/' || url.pathname === '/download-apk' || url.pathname.startsWith('/api/toko/')) {
     try {
-      const resp = await doFetchSafe(stub, url.origin + url.pathname + url.search, { method: request.method, headers: request.headers, body: undefined });
+      const resp = await doFetchSafe(stub, url.origin + url.pathname + url.search, { method: request.method, headers: request.headers, body: await readForwardBody(request) });
       if (resp.status >= 500) {
         console.warn('[apk] DO gagal (status ' + resp.status + ') → fallback JSON degraded ' + url.pathname);
         return fbResponseJson();
@@ -677,7 +688,7 @@ async function handleRequest(request, env, ctx) {
   //   /webkuota tetap alias lama; PWA assets ikut dilayani webkuota.
   if (url.pathname === '/' || url.pathname.startsWith('/api/') || url.pathname === '/webkuota' || url.pathname.startsWith('/webkuota/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/manifest.json' || url.pathname === '/sw.js' || url.pathname === '/icon-192.png' || url.pathname === '/icon-512.png' || url.pathname === '/icon-512-maskable.png' || url.pathname === '/apple-touch-icon.png') {
     try {
-      const resp = await doFetchSafe(stub, url.origin + url.pathname + url.search, { method: request.method, headers: request.headers, body: undefined });
+      const resp = await doFetchSafe(stub, url.origin + url.pathname + url.search, { method: request.method, headers: request.headers, body: await readForwardBody(request) });
       if (resp.status >= 500) {
         console.warn('[webkuota] DO gagal (status ' + resp.status + ') → fallback JSON degraded ' + url.pathname);
         return fbResponseJson();
