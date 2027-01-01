@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🟦 TEMA-TERANG-NATIVE (2027-01-01 — REQ-OWNER "seperti aplikasi
+         beneran, jangan kaya web"): tema aplikasi terang senada web toko.
+         windowBackground = splash bawaan: latar #EEF2FB + logo di tengah —
+         muncul INSTAN sejak frame pertama sebelum Java jalan (dulu frame
+         pertama gelap navy = kelihatan WebView). -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_window_bg</item>
+        <item name="android:statusBarColor">#EEF2FB</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorPrimary">#1668E8</item>
+        <item name="android:colorAccent">#1668E8</item>
+    </style>
+</resources>

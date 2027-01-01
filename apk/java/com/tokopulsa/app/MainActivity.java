@@ -108,16 +108,20 @@ public class MainActivity extends Activity {
     private static final String ASSET_FILE = "toko_default.json";
     private static final String CACHE_FILE = "toko_cache_v1.json";
 
-    // Tema navy-biru (senada aplikasi APTunnel milik pemilik)
-    private static final int C_BG = 0xFF0A0F1E;
-    private static final int C_PANEL = 0xE6121D32;
-    private static final int C_PANEL_STROKE = 0x4D1668E8;
-    private static final int C_TEXT = 0xFFF2F4F8;
-    private static final int C_DIM = 0xFF93A6C9;
+    // 🟦 TEMA-TERANG-NATIVE (2027-01-01 — REQ-OWNER "seperti aplikasi beneran,
+    //    jangan kaya web"): palet native DISELARASKAN KE WEB TOKO (tema
+    //    minimalis) — latar biru muda #EEF2FB, kartu putih, teks navy,
+    //    aksen biru royal. Dulu navy gelap 0A0F1E (tema APTunnel) —
+    //    bar status gelap di atas halaman terang = kelihatan WebView.
+    private static final int C_BG = 0xFFEEF2FB;
+    private static final int C_PANEL = 0xFFFFFFFF;
+    private static final int C_PANEL_STROKE = 0x1F1B2B4B;
+    private static final int C_TEXT = 0xFF1B2B4B;
+    private static final int C_DIM = 0xFF7C8AA5;
     private static final int C_ACCENT = 0xFF1668E8;
-    private static final int C_CYAN = 0xFF4D9BF5;
+    private static final int C_CYAN = 0xFF1D6FF2;
     private static final int C_ORANGE = 0xFFF5820B;
-    private static final int C_PILL_BG = 0xE60C1730;
+    private static final int C_PILL_BG = 0xFFDDE8FB;
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -201,9 +205,23 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-        try { // 🟩 seperti aplikasi sungguhan: bar status & navigasi senada navy
-            getWindow().setStatusBarColor(C_BG);
-            getWindow().setNavigationBarColor(C_BG);
+        try {
+            // 🟦 rasa aplikasi sungguhan (REQ-OWNER 2027-01-01): bar status &
+            //    navigasi SENADA HALAMAN TERANG — status #EEF2FB persis sama
+            //    dengan latar web, navigasi putih senada nav bawah web, ikon
+            //    sistem gelap. Android < 6 tidak punya flag ikon-gelap →
+            //    pertahankan bar gelap agar ikon tetap terbaca.
+            if (Build.VERSION.SDK_INT >= 23) {
+                getWindow().setStatusBarColor(0xFFEEF2FB);
+                getWindow().setNavigationBarColor(0xFFFFFFFF);
+                int f = getWindow().getDecorView().getSystemUiVisibility();
+                f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                getWindow().getDecorView().setSystemUiVisibility(f);
+            } else {
+                getWindow().setStatusBarColor(0xFF0A0F1E);
+                getWindow().setNavigationBarColor(0xFF0A0F1E);
+            }
         } catch (Throwable ignore) { }
 
         FrameLayout rootF = new FrameLayout(this);
@@ -263,7 +281,7 @@ public class MainActivity extends Activity {
         GradientDrawable stBg = new GradientDrawable();
         stBg.setColor(C_PILL_BG);
         stBg.setCornerRadius(dp(14));
-        stBg.setStroke(dp(1), 0x3D3E7BFF);
+        stBg.setStroke(dp(1), 0x3D1D6FF2);
         statusPill.setBackground(stBg);
         statusPill.setPadding(dp(12), dp(7), dp(12), dp(7));
         statusPill.addView(statusView, new LinearLayout.LayoutParams(
@@ -351,7 +369,7 @@ public class MainActivity extends Activity {
         searchBox.setSingleLine(true);
         searchBox.setPadding(dp(12), dp(9), dp(12), dp(9));
         GradientDrawable sbBg = new GradientDrawable();
-        sbBg.setColor(0xE60C1730);
+        sbBg.setColor(0xFFFFFFFF);
         sbBg.setCornerRadius(dp(12));
         sbBg.setStroke(dp(1), C_PANEL_STROKE);
         searchBox.setBackground(sbBg);
@@ -389,7 +407,8 @@ public class MainActivity extends Activity {
 
         // ==== daftar produk ====
         ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         listContainer = new LinearLayout(this);
         listContainer.setOrientation(LinearLayout.VERTICAL);
         listContainer.setPadding(0, dp(6), 0, dp(6));
@@ -1262,6 +1281,8 @@ public class MainActivity extends Activity {
         ws.setSupportZoom(false);
         ws.setBuiltInZoomControls(false);
         ws.setMediaPlaybackRequiresUserGesture(false);
+        // 🟦 rasa native: matikan bar "Simpan kata sandi?" khas WebView
+        try { ws.setSavePassword(false); } catch (Throwable ignore) { }
         try {
             CookieManager cm = CookieManager.getInstance();
             cm.setAcceptCookie(true);
@@ -1272,6 +1293,22 @@ public class MainActivity extends Activity {
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
+        // 🟦 rasa native (REQ-OWNER 2027-01-01): tekan-lama di LINK tidak
+        //    memunculkan menu browser ("Buka di browser / Salin link") —
+        //    penanda paling khas WebView. Seleksi teks & tombol Salin tetap.
+        webView.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                try {
+                    WebView.HitTestResult r = webView.getHitTestResult();
+                    int t = (r == null) ? WebView.HitTestResult.UNKNOWN_TYPE : r.getType();
+                    return t == WebView.HitTestResult.SRC_ANCHOR_TYPE
+                            || t == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE;
+                } catch (Throwable ignore) {
+                    return false;
+                }
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
