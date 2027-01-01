@@ -2397,7 +2397,7 @@ main{flex:1;padding:0 14px;min-height:320px}
 .hero{background:transparent;margin:0 -14px 2px;padding:4px 14px 24px}
 .saldo-card{background:#fff;border-radius:28px;box-shadow:0 2px 10px rgba(27,43,75,.08);padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .s-lab{font-size:12px;color:var(--mut);font-weight:800;letter-spacing:.6px}
-.s-amt{font-size:25px;font-weight:900;color:#1B2B4B}
+.s-amt{font-size:17px;font-weight:900;color:#1B2B4B}
 .qa-row{display:flex;background:#fff;border-radius:26px;padding:15px 8px;margin-top:10px;box-shadow:0 2px 10px rgba(27,43,75,.07)}
 /* 🟩 TAMPILAN BARU (2027-01-01): tema tunggal sesuai screenshot owner —
    latar gradien biru penuh, kartu putih membulat, tile biru muda #DBE9FC
