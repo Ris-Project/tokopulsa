@@ -2429,7 +2429,7 @@ module.exports = function initWebKuota(CTX) {
 <style>
 :root{--t1:#2E86F5;--t2:#0B52E8;--t3:#1668E8;--tdk:#0946B8;--bg:#EAF3FE;--card:#ffffff;--line:#E3EEFB;--txt:#151530;--mut:#5A6B85;--err:#d64545}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:#CFE0FA;color:var(--txt);min-height:100vh;display:flex;justify-content:center}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:#D6E3F2;color:var(--txt);min-height:100vh;display:flex;justify-content:center}
 /* 🟩 PWA-APP MODE (2026-12-11) — rasa aplikasi asli:
    tanpa zoom double-tap (touch-action), tanpa bounce/pull-to-refresh browser
    (overscroll), teks UI tak bisa diseleksi (kecuali input & chat), gambar
@@ -2446,8 +2446,8 @@ input,select,textarea{user-select:text;-webkit-user-select:text}
 .bub{user-select:text;-webkit-user-select:text}
 .chips{scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-#app{width:100%;max-width:480px;min-height:100vh;min-height:100dvh;background:#1257E0;background-image:radial-gradient(130% 90% at 100% -5%,rgba(124,192,255,.60) 0%,rgba(124,192,255,0) 52%),radial-gradient(120% 80% at -15% 42%,rgba(77,155,245,.55) 0%,rgba(77,155,245,0) 50%),radial-gradient(130% 85% at 110% 88%,rgba(53,183,240,.45) 0%,rgba(53,183,240,0) 55%),linear-gradient(178deg,#0A3BBF 0%,#1257E0 22%,#1668E8 48%,#2E86F5 74%,#4D9BF5 100%);display:flex;flex-direction:column;box-shadow:0 0 34px rgba(0,0,0,.10)}
-header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(10,59,191,.94),rgba(18,87,224,.80));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px}
+#app{width:100%;max-width:480px;min-height:100vh;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column;box-shadow:0 0 34px rgba(0,0,0,.10)}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#2E86F5,#1668E8);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px}
 /* 🟩 rev.12: logo header = IMG ikon aplikasi asli (rounded, spt di homescreen) */
 .hlogo{width:38px;height:38px;border-radius:12px;box-shadow:0 2px 7px rgba(8,20,60,.30);flex:none}
 .hmid{flex:1;min-width:0}
@@ -2463,7 +2463,7 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(1
 #ptr.on{display:flex;opacity:1}
 .hbtn svg{color:#fff}
 main{flex:1;padding:0 14px;min-height:320px}
-.hero{background:transparent;margin:0 -14px 2px;padding:4px 14px 24px}
+.hero{background:linear-gradient(180deg,rgba(22,104,232,.92) 0%,rgba(22,104,232,.85) 52%,rgba(22,104,232,0) 100%);margin:0 -14px 2px;padding:4px 14px 24px}
 .saldo-card{background:#fff;border-radius:28px;box-shadow:0 10px 26px rgba(8,20,60,.22);padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .s-lab{font-size:12px;color:var(--mut);font-weight:800;letter-spacing:.6px}
 .s-amt{font-size:25px;font-weight:900;color:#151530}
@@ -2682,7 +2682,7 @@ label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;displa
 .aname{color:#fff;font-size:19px;font-weight:900;margin-top:10px;letter-spacing:.3px}
 .atag{color:rgba(255,255,255,.94);font-size:12.5px;line-height:1.55;margin-top:6px}
 .authcard{margin-top:6px}
-footer{padding:18px 0 128px;text-align:center;color:rgba(255,255,255,.85);font-size:11px}
+footer{padding:18px 0 128px;text-align:center;color:var(--mut);font-size:11px}
 /* 🟩 REQ-OWNER (2026-12-04): footer © COPYRIGHT jadi PELANGI BERKEDIP —
    gradien 2 siklus mulus (warna awal=akhir) bergeser terus + opacity berkedip.
    Bungkus @supports: browser tanpa background-clip:text tetap menampilkan
