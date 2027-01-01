@@ -111,12 +111,12 @@ public class MainActivity extends Activity {
     // Tema navy-biru (senada aplikasi APTunnel milik pemilik)
     private static final int C_BG = 0xFF0A0F1E;
     private static final int C_PANEL = 0xE6121D32;
-    private static final int C_PANEL_STROKE = 0x4D3E7BFF;
+    private static final int C_PANEL_STROKE = 0x4D1668E8;
     private static final int C_TEXT = 0xFFF2F4F8;
     private static final int C_DIM = 0xFF93A6C9;
-    private static final int C_ACCENT = 0xFF2E6BFF;
-    private static final int C_CYAN = 0xFF35CFF5;
-    private static final int C_ORANGE = 0xFFFFB74D;
+    private static final int C_ACCENT = 0xFF1668E8;
+    private static final int C_CYAN = 0xFF4D9BF5;
+    private static final int C_ORANGE = 0xFFF5820B;
     private static final int C_PILL_BG = 0xE60C1730;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -281,7 +281,7 @@ public class MainActivity extends Activity {
         refreshButton.setAllCaps(false);
         GradientDrawable rbBg = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{C_ACCENT, 0xFF4C9AFF});
+                new int[]{C_ACCENT, 0xFF2E86F5});
         rbBg.setCornerRadius(dp(14));
         rbBg.setStroke(dp(1), 0x669FC6FF);
         refreshButton.setBackground(rbBg);
@@ -1123,7 +1123,7 @@ public class MainActivity extends Activity {
         op.setPadding(dp(9), dp(3), dp(9), dp(4));
         GradientDrawable opBg = new GradientDrawable();
         opBg.setCornerRadius(dp(10));
-        opBg.setColor(0x332E6BFF);
+        opBg.setColor(0x331668E8);
         opBg.setStroke(dp(1), 0x553E7BFF);
         op.setBackground(opBg);
         head.addView(op, new LinearLayout.LayoutParams(
@@ -1190,7 +1190,7 @@ public class MainActivity extends Activity {
             tag.setPadding(dp(8), dp(2), dp(8), dp(3));
             GradientDrawable tBg = new GradientDrawable();
             tBg.setCornerRadius(dp(9));
-            tBg.setColor(0x33FFB74D);
+            tBg.setColor(0x33F5820B);
             tag.setBackground(tBg);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1212,7 +1212,7 @@ public class MainActivity extends Activity {
         beli.setPadding(dp(10), dp(10), dp(10), dp(10));
         GradientDrawable bBg = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{C_ACCENT, 0xFF4C9AFF});
+                new int[]{C_ACCENT, 0xFF2E86F5});
         bBg.setCornerRadius(dp(12));
         bBg.setStroke(dp(1), 0x669FC6FF);
         beli.setBackground(bBg);
@@ -1468,7 +1468,7 @@ public class MainActivity extends Activity {
         retry.setAllCaps(false);
         GradientDrawable rbg = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{C_ACCENT, 0xFF4C9AFF});
+                new int[]{C_ACCENT, 0xFF2E86F5});
         rbg.setCornerRadius(dp(14));
         retry.setBackground(rbg);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(

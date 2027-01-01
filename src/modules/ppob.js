@@ -3830,17 +3830,7 @@ Ketik <code>cancel</code> untuk batal.`, { reply_markup: { inline_keyboard: kb }
             // 🟩 WEB-SALDO: router kelola saldo toko web (webkuota) — HANYA admin
             //   (guard isAdmin sudah dilakukan di awal blok adm:)
             if (action === 'websaldo_menu') return WEB_SALDO_MOD.showWebsaldoMenu(ctx);
-            // 🟩 TEMA-WEB v1 (DIPULIHKAN 2026-12-25): router TEMA HALAMAN WEB
-            //   (webkuota) — HANYA admin. Panel 30 tema (10 polosan + 10 anime
-            //   transparan + 10 cewek cantik transparan) dari modules/temaweb.js
-            //   via globalThis.__webkuotaTemaPanel. Halaman web kini hidup DI
-            //   DALAM APK TokoPulsa (WebView) + browser.
-            if (action === 'temaweb') {
-                try {
-                    if (typeof global.__webkuotaTemaPanel === 'function') return await global.__webkuotaTemaPanel(ctx);
-                } catch (eTW) { console.error('❌ [PPOB][TEMAWEB] Error:', (eTW && eTW.message) || eTW); }
-                return ctx.answerCbQuery('⚠️ Modul tema web belum siap — coba lagi sebentar.', { show_alert: true });
-            }            if (action === 'websaldo_list' || action.startsWith('websaldo_list_')) { const pg = parseInt(action.split('_').pop(), 10) || 1; return WEB_SALDO_MOD.showWebsaldoUserList(ctx, pg); }
+if (action === 'websaldo_list' || action.startsWith('websaldo_list_')) { const pg = parseInt(action.split('_').pop(), 10) || 1; return WEB_SALDO_MOD.showWebsaldoUserList(ctx, pg); }
             if (action === 'websaldo_search') return WEB_SALDO_MOD.promptWebsaldoSearch(ctx);
             if (action.startsWith('websaldo_user_')) return WEB_SALDO_MOD.showWebsaldoUserDetail(ctx, parseInt(action.replace('websaldo_user_', ''), 10));
             if (action.startsWith('websaldo_add_')) return WEB_SALDO_MOD.promptWebsaldoAmount(ctx, parseInt(action.replace('websaldo_add_', ''), 10), 'add');
@@ -4144,7 +4134,6 @@ const RK_CBDATA = {
     '🖥️ Set Expired VPS': 'adm:vps_menu',
     '📣 Broadcast Pesan': 'adm:broadcast',
     '📰 Kirim Info Web': 'adm:webinfo',
-    '🎨 Tema Web Toko (30 Tema)': 'adm:temaweb',
     '🧑‍💻 Chat Admin': 'chat_admin',
 };
 

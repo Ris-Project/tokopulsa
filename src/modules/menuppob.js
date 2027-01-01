@@ -217,7 +217,6 @@ async function showAdminPanel(ctx, page = 1) {
             //   toko (10 polosan + 10 anime + 10 cewek cantik) langsung dari
             //   bot — halaman web kini hidup DI DALAM APK TokoPulsa (WebView)
             //   dan tetap bisa dibuka di browser.
-            [PBTN('🎨 Tema Web Toko (30 Tema)', 'adm:temaweb')],
             // [v7.1 HAPUS] Tombol '📦 Backup DB', '📂 Restore DB' & '🔄 Auto Backup'
             // DIHAPUS dari Panel Admin PPOB — backup/restore kini TERPUSAT di
             // ADMIN BOT UTAMA (menu utama HUB): Global Backup + Restore Global.

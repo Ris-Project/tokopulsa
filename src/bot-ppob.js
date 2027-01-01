@@ -354,21 +354,6 @@ bot.command('namatoko', async (ctx) => {
     } catch (e) { console.error('❌ [PPOB][NAMATOKO] Error:', (e && e.message) || e); }
 });
 
-// 🟩 TEMA-WEB v1: /temaweb — ganti TEMA TAMPILAN HALAMAN WEB toko (admin saja).
-//   30 tema: 10 polosan + 10 anime transparan + 10 cewek cantik transparan.
-//   • /temaweb          → buka panel tema (3 kategori, preview, terapkan)
-//   Tema tersimpan permanen di bot_settings (key 'webkuota_tema') dan
-//   berlaku saat halaman web dibuka/refresh — TANPA deploy ulang.
-//   WAJIB didaftarkan SEBELUM require('./modules/ppob') (pola /namatoko —
-//   anti ditelan handler bot.on('text') milik modul PPOB).
-//   Implementasi ada di modules/temaweb.js → globalThis.__webkuotaTemaPanel.
-bot.command('temaweb', async (ctx) => {
-    try {
-        if (!ctx.from || !adminIds.includes(ctx.from.id)) return; // hanya admin, diam saja
-        if (typeof global.__webkuotaTemaPanel === 'function') return await global.__webkuotaTemaPanel(ctx);
-        return await ctx.reply('⚠️ Modul tema web belum siap, coba lagi sebentar.');
-    } catch (e) { console.error('❌ [PPOB][TEMAWEB] Error:', (e && e.message) || e); }
-});
 
 // 🟩 WEB-SALDO: /websaldo — kelola SALDO WEB user web dari bot (admin saja).
 //   • /websaldo                          → buka menu saldo web
