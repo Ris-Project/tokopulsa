@@ -8,8 +8,9 @@
 //   4. SQLite backend (DO storage sql) + seed schema/data pertama kali
 //   5. Override config dari env (secrets/vars) bila ada
 //   6. axios → adapter fetch
-//   7. require src/app.js (bot utama + modul) → bot buyer & bot PPOB auto-start
-// Hasil: global.__MAIN_HANDLE / __BUYER_HANDLE / __PPOB_HANDLE utk webhook
+//   7. require src/app.js (launcher) → bot PPOB start (satu-satunya bot;
+//      🟩 bot Gmail & Buyer sudah dihapus dari repo)
+// Hasil: global.__PPOB_HANDLE utk webhook
 // ============================================================
 
 let __BOOTED = false;
@@ -128,8 +129,9 @@ async function boot(state, env) {
       //   selamanya begitu walau commit/deploy ulang berkali-kali.
       //   Paritas perilaku dengan seting.json: edit lewat menu bot berlaku
       //   selama runtime; perubahan permanen = edit file di repo GitHub.
+      //   🟩 [2027-01-01] seting-buyer.js DIHAPUS dari repo (bot buyer mati).
       let __restored = [];
-      for (const f of ['seting.json', 'versi-bot.json', 'seting-buyer.js', 'seting-ppob.js']) {
+      for (const f of ['seting.json', 'versi-bot.json', 'seting-ppob.js']) {
         if (bundled[f]) { FS.__vfs.set(f, Buffer.from(bundled[f], 'base64')); __restored.push(f); }
       }
       if (__restored.length) console.log('[runtime] ' + __restored.join(' & ') + ' dipulihkan dari deploy (repo menang atas storage).');
@@ -207,11 +209,10 @@ async function boot(state, env) {
 async function waitForHandles(maxMs = 6000) {
   const t0 = Date.now();
   for (;;) {
-    // 🟩 MERGE-3BOT: handle PPOB opsional (bila token bot ke-3 masih
-    //   placeholder, bot utama + buyer tetap dianggap siap).
-    if (globalThis.__MAIN_HANDLE && globalThis.__BUYER_HANDLE) return;
+    // 🟩 [2027-01-01] hanya bot PPOB yang ditunggu (bot Gmail & Buyer dihapus).
+    if (globalThis.__PPOB_HANDLE) return;
     if (Date.now() - t0 > maxMs) {
-      console.warn('[runtime] handle bot belum lengkap (main=' + !!globalThis.__MAIN_HANDLE + ' buyer=' + !!globalThis.__BUYER_HANDLE + ' ppob=' + !!globalThis.__PPOB_HANDLE + ') — lanjut (buyer/ppob mungkin belum set token).');
+      console.warn('[runtime] handle bot PPOB belum siap (ppob=' + !!globalThis.__PPOB_HANDLE + ') — lanjut (webhook di-retry worker bila belum siap).');
       return;
     }
     await new Promise((r) => setTimeout(r, 100));
@@ -256,7 +257,6 @@ function applyEnvOverrides(env) {
       // 🟩 FIX-IP-GONTA-GANTI: relay IP statis utk H2H OkeConnect (Secrets/vars)
       OKEC_PROXY_URL: 'OKEC_PROXY_URL', OKEC_PROXY_KEY: 'OKEC_PROXY_KEY',
       OKEC_PROXY_HOSTS: 'OKEC_PROXY_HOSTS',
-      GMAIL_ADMIN_ID: 'GMAIL_ADMIN_ID', GMAIL_CHANNEL_ID: 'GMAIL_CHANNEL_ID',
       // 🗄️ databaseglobal.json → GitHub (token sebaiknya via Secret, bukan file)
       GITHUB_DB_TOKEN: 'GITHUB_DB_TOKEN', GITHUB_DB_REPO: 'GITHUB_DB_REPO',
       GITHUB_DB_FILE: 'GITHUB_DB_FILE', GITHUB_DB_BRANCH: 'GITHUB_DB_BRANCH',
@@ -269,18 +269,9 @@ function applyEnvOverrides(env) {
     }
     if (changed) FS.writeFileSync('seting.json', JSON.stringify(cur, null, 2));
   } catch (e) {}
-  // seting-buyer (bot kedua) — patch nilai via env SEBELUM buyer di-require
-  try {
-    if (env.BUYER_BOT_TOKEN || env.BUYER_ADMIN_ID || env.APIQRIS_API_KEY || env.APIQRIS_PRIVATE_KEY || env.APIQRIS_MERCHANT_CODE) {
-      const mod = require('../src/seting-buyer.js');
-      if (env.BUYER_BOT_TOKEN) mod.BOT_TOKEN = env.BUYER_BOT_TOKEN;
-      if (env.BUYER_ADMIN_ID) mod.ADMIN_ID = env.BUYER_ADMIN_ID;
-      if (env.APIQRIS_API_KEY) mod.APIQRIS_API_KEY = env.APIQRIS_API_KEY;
-      if (env.APIQRIS_PRIVATE_KEY) mod.APIQRIS_PRIVATE_KEY = env.APIQRIS_PRIVATE_KEY;
-      if (env.APIQRIS_MERCHANT_CODE) mod.APIQRIS_MERCHANT_CODE = env.APIQRIS_MERCHANT_CODE;
-    }
-  } catch (e) {}
-  // 🟩 MERGE-3BOT: seting-ppob (bot ketiga) — override via env/secret
+  // 🟩 [2027-01-01] seting-buyer.js DIHAPUS (bot buyer mati) — override
+  //   env BUYER_* tidak lagi didukung.
+  // 🟩 seting-ppob (bot PPOB) — override via env/secret
   //   PPOB_BOT_TOKEN, PPOB_ADMIN_ID, PPOB_BOT_USERNAME, PPOB_CASAKU_LICENSE_KEY,
   //   PPOB_CASAKU_QRIS_ID, PPOB_APIQRIS_API_KEY, PPOB_APIQRIS_PRIVATE_KEY,
   //   PPOB_APIQRIS_MERCHANT_CODE. Dipatch SEBELUM bot-ppob.js di-require.

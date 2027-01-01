@@ -1,8 +1,8 @@
 {
-  "name": "bot-gmail-buyer-workers",
-  "version": "2.0.0",
+  "name": "tokopulsa-workers",
+  "version": "3.0.0",
   "private": true,
-  "description": "3 Bot Telegram dalam 1 Workers: Gmail (utama) + Buyer (Toko Gmail) + PPOB (OkeConnect H2H) — deploy otomatis via GitHub Actions",
+  "description": "TokoPulsa — 1 Bot Telegram PPOB (OkeConnect H2H) + web toko + API aplikasi dalam 1 Cloudflare Workers — deploy otomatis via GitHub Actions (bot Gmail & Buyer sudah dihapus)",
   "scripts": {
     "dev": "wrangler dev --test-scheduled",
     "deploy": "wrangler deploy",

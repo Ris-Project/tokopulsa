@@ -1,19 +1,22 @@
 // ============================================================
-// bot-gmail-buyer — Cloudflare Workers entry (ES Module)
-// 🟩 MERGE-3BOT: kini 3 BOT / 3 TOKEN dalam 1 Worker:
-//   main (Gmail) | buyer (Toko Gmail) | ppob (PPOB OkeConnect)
+// tokopulsa — Cloudflare Workers entry (ES Module)
+// 🟩 [UPDATE 2027-01-01] BOT GMAIL & BOT BUYER DIHAPUS — kini 1 BOT:
+//   ppob (PPOB OkeConnect) @TokoPulsax_bot
 // ------------------------------------------------------------
 // Arsitektur:
 //   Worker (fetch/scheduled)
-//     ├─ POST /webhook/main|buyer|ppob → validasi secret → DO
-//     ├─ POST /webhook/casaku          → push pembayaran (Casaku/APIQris) → DO
-//     ├─ GET  /setup?secret=...        → pasang webhook Telegram (3 bot)
-//     ├─ GET  /health                  → status
-//     └─ scheduled (cron per menit)    → DO /tick (job terjadwal + self-heal webhook)
+//     ├─ POST /webhook/ppob   → validasi secret → DO
+//     │   (POST /webhook/main|buyer masih diterima tapi NO-OP — bot sudah dihapus)
+//     ├─ POST /webhook/casaku → push pembayaran (Casaku/APIQris) → DO
+//     ├─ GET  /setup?secret=... → pasang webhook Telegram (1 bot ppob)
+//     │                          + cabut webhook lama bot Gmail/Buyer
+//     ├─ GET  /health         → status
+//     └─ scheduled (cron per menit) → DO /tick (job terjadwal + self-heal webhook)
 //   BotDO (Durable Object, SQLite storage)
 //     ├─ state.storage.sql  = database.db + data-db/database.db (prefix ppob_)
 //     ├─ state.storage      = persistensi file VFS (seting.json, tema, backup)
-//     └─ seluruh kode bot (app.js + bot-buyer.js + bot-ppob.js + modules) berjalan di sini
+//     └─ seluruh kode bot (app.js + bot-ppob.js + modules + webkuota/apkapi)
+//        berjalan di sini
 // ============================================================
 import runtime from './runtime.js';
 import FS from './fs.js';
@@ -90,7 +93,7 @@ async function doFetchSafe(stub, url, init) {
 // ============================================================
 const FB_VER = 'v9.87';
 const FB_WEB = 'https://toko.pulsax.my.id';
-const FB_BOTS_HTML = 'https://t.me/buatgmail2bot · https://t.me/beligmail2bot · https://t.me/OrderDattabot';
+const FB_BOTS_HTML = 'https://t.me/TokoPulsax_bot';
 
 function fbEsc(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function fbJamWib() { try { return new Date().toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' }); } catch (e) { return '-'; } }
@@ -174,10 +177,14 @@ class BotDO {
     const url = new URL(request.url);
     try {
       if (url.pathname === '/update') {
-        const kindParam = url.searchParams.get('kind') || 'main';
-        const kind = ['main', 'buyer', 'ppob'].includes(kindParam) ? kindParam : 'main';
+        const kindParam = url.searchParams.get('kind') || 'ppob';
+        const kind = ['main', 'buyer', 'ppob'].includes(kindParam) ? kindParam : 'ppob';
+        // 🟩 [2027-01-01] bot main (Gmail) & buyer DIHAPUS — update utk keduanya
+        //   (webhook lama yang masih tertinggal di Telegram) dijawab OK TANPA
+        //   diproses, supaya Telegram tidak mengulang kirim update mati.
+        if (kind !== 'ppob') { await request.json().catch(() => {}); return json({ ok: true, note: 'bot ' + kind + ' sudah dihapus (no-op)' }); }
         const update = await request.json();
-        const handle = kind === 'buyer' ? globalThis.__BUYER_HANDLE : (kind === 'ppob' ? globalThis.__PPOB_HANDLE : globalThis.__MAIN_HANDLE);
+        const handle = globalThis.__PPOB_HANDLE;
         if (typeof handle !== 'function') return json({ ok: false, stage: 'handle', error: 'bot ' + kind + ' belum siap' }, 503);
         await handle(update);
         return json({ ok: true });
@@ -260,17 +267,12 @@ class BotDO {
         return json({
           ok: true,
           mode: 'cloudflare-workers',
-          main: !!globalThis.__MAIN_HANDLE,
-          buyer: !!globalThis.__BUYER_HANDLE,
           ppob: !!globalThis.__PPOB_HANDLE,
-          bots: 3,
+          bots: 1,
           version: (typeof globalThis.getBotVersion === 'function' && globalThis.getBotVersion()) || '',
-          // 🟩 [v9.85 DIAG-BOOT] stage boot buyer & ppob — jawaban untuk
-          //   "kenapa buyer/ppob false": /health kini menunjukkan DI TAHAP APA
-          //   boot berhenti (module-loaded → banner → repair → getme → ready)
-          //   plus pesan error terakhir, tanpa perlu akses log dashboard.
-          buyer_stage: globalThis.__BUYER_STAGE || null,
-          buyer_boot_error: globalThis.__BUYER_BOOT_ERROR || null,
+          // 🟩 [v9.85 DIAG-BOOT] stage boot ppob — /health menunjukkan DI TAHAP
+          //   APA boot berhenti (module-loaded → banner → repair → getme →
+          //   ready) plus pesan error terakhir, tanpa perlu akses log dashboard.
           ppob_stage: globalThis.__PPOB_STAGE || null,
           ppob_boot_error: globalThis.__PPOB_BOOT_ERROR || null,
           // ⏱️ [v9.82] UPTIME BOT — total tahan restart (uptime.json di GitHub)
@@ -312,33 +314,6 @@ class BotDO {
           else {
             try { out.push = await Promise.resolve(globalThis.__GITHUBSYNC_PUSH('diagnosa /wk-dbsync')); }
             catch (e) { out.push = { ok: false, error: String((e && e.message) || e).slice(0, 400) }; }
-          }
-        }
-        return json(out);
-      }
-      // 🛒 FWEB-DIAG: status sinkron "stok dijual web" (modules/freelanceweb.js)
-      //   GET  /fweb-diag?secret=<WEBHOOK_SECRET>          → state in-memory puller
-      //   GET  /fweb-diag?secret=...&run=1                 → paksa 1x pull SEKARANG
-      if (url.pathname === '/fweb-diag') {
-        const secret = this.env.WEBHOOK_SECRET || '';
-        if (secret && url.searchParams.get('secret') !== secret) {
-          return json({ ok: false, error: 'forbidden — tambahkan ?secret=<WEBHOOK_SECRET>' }, 403);
-        }
-        const out = { ok: true, route: '/fweb-diag (dalam DO)' };
-        out.tick_registered = typeof globalThis.__CF_TICK_FWEB === 'function';
-        out.state = globalThis.__FWEB_STATE || { loaded: false, note: 'modul freelanceweb belum termuat / belum di-boot' };
-        if (url.searchParams.get('run') === '1') {
-          if (typeof globalThis.__CF_TICK_FWEB !== 'function') {
-            out.run = { ok: false, error: 'globalThis.__CF_TICK_FWEB tidak ada — modul freelanceweb tidak termuat' };
-          } else {
-            try {
-              // race dgn batas 30 dtk — diag TIDAK boleh menggantung
-              out.run = await Promise.race([
-                Promise.resolve(globalThis.__CF_TICK_FWEB()),
-                new Promise((res) => setTimeout(() => res({ ok: false, timeout: 30 }), 30 * 1000)),
-              ]);
-              out.state = globalThis.__FWEB_STATE || out.state;
-            } catch (e) { out.run = { ok: false, error: String((e && e.message) || e) }; }
           }
         }
         return json(out);
@@ -488,9 +463,6 @@ class BotDO {
 // ------------------------------------------------------------
 async function runTick(env, base) {
   const ticks = {
-    main: globalThis.__CF_TICK_MAIN,
-    gmail: globalThis.__CF_TICK_GMAIL,
-    buyer: globalThis.__CF_TICK_BUYER,
     ppob: globalThis.__CF_TICK_PPOB,
     // 🟩 WEBKUOTA (DIPULIHKAN 2026-12-25): pemulih pesanan web — pembayaran
     //   diterima tapi H2H belum selesai dilanjutkan otomatis per menit.
@@ -502,10 +474,6 @@ async function runTick(env, base) {
     // ⏱️ UPTIME (v9.82): checkpoint uptime per menit → DB + uptime.json ke
     //   GitHub tiap interval (req-owner: "tahan restart simpan di github")
     uptime: globalThis.__CF_TICK_UPTIME,
-    // 🛒 STOK-DIJUAL-WEB (freelanceweb): tarik akun "🔍 Sedang Dijual" dari
-    //   web worker freelancegmail → DB bot (dijual otomatis di bot-buyer)
-    //   + revoke akun yang dibatalkan di web (internal throttle 1x/menit)
-    fweb: globalThis.__CF_TICK_FWEB,
   };
   await Promise.all(Object.entries(ticks).map(([name, fn]) => (async () => {
     if (typeof fn !== 'function') return;
@@ -517,16 +485,27 @@ async function runTick(env, base) {
 }
 
 // ------------------------------------------------------------
-// Pasang / perbaiki webhook KETIGA bot (main + buyer + ppob)
+// Pasang webhook bot PPOB + cabut webhook lama bot Gmail/Buyer
+// 🟩 [2027-01-01] bot main (Gmail) & buyer DIHAPUS — webhook keduanya
+//   di-DELETE agar Telegram berhenti mengirim update ke bot mati.
 // ------------------------------------------------------------
 async function setupWebhooks(base, env) {
   if (!base) return { ok: false, error: 'base URL tidak diketahui — kirim ?base=<URL-worker> atau set var WEBHOOK_URL' };
   const clean = String(base).replace(/\/+$/, '');
   const secret = env.WEBHOOK_SECRET || '';
   const result = {};
+
+  // 🟩 CABUT webhook BOT LAMA (Gmail = BOT_TOKEN di seting.json; buyer = file
+  //   seting-buyer.js sudah dihapus dari repo — token tidak dikenali di sini).
+  try {
+    const raw = FS.__vfs && typeof FS.__vfs.get === 'function' ? FS.__vfs.get('seting.json') : null;
+    const oldToken = raw ? ((JSON.parse(Buffer.from(raw).toString('utf8')) || {}).BOT_TOKEN || '') : '';
+    if (oldToken && /^\d+:[A-Za-z0-9_-]+$/.test(oldToken)) {
+      try { await fetch('https://api.telegram.org/bot' + oldToken + '/deleteWebhook', { method: 'POST' }); result['main (gmail, dihapus)'] = 'webhook LAMA dicabut (deleteWebhook)'; } catch (e) {}
+    }
+  } catch (e) {}
+
   const bots = [
-    ['main', globalThis.__CF_TOKENS_MAIN],
-    ['buyer', globalThis.__CF_TOKENS_BUYER],
     ['ppob', globalThis.__CF_TOKENS_PPOB],
   ];
   for (const [name, token] of bots) {
@@ -720,16 +699,6 @@ async function handleRequest(request, env, ctx) {
     return json(await resp.json());
   }
 
-  // 🛒 FWEB-DIAG: status sinkron "stok dijual web" (freelanceweb.js) + ?run=1 paksa pull
-  if (url.pathname === '/fweb-diag') {
-    const secret = env.WEBHOOK_SECRET || '';
-    if (secret && url.searchParams.get('secret') !== secret) {
-      return json({ ok: false, error: 'forbidden — tambahkan ?secret=<WEBHOOK_SECRET>' }, 403);
-    }
-    const resp = await doFetchSafe(stub, 'https://do/fweb-diag?' + url.searchParams.toString());
-    return json(await resp.json());
-  }
-
   // 🗄️ RESTORE-DB: teruskan POST body JSON dump ke DO (/wk-dbrestore di DO).
   if (url.pathname === '/wk-dbrestore') {
     const secret = env.WEBHOOK_SECRET || '';
@@ -765,7 +734,7 @@ async function handleRequest(request, env, ctx) {
         ok: true,
         mode: 'cloudflare-workers',
         do: 'tidak dites (?light=1)',
-        bots: 3,
+        bots: 1,
         last_do_error: globalThis.__LAST_DO_ERROR || null,
       });
     }
@@ -775,8 +744,8 @@ async function handleRequest(request, env, ctx) {
 
   return json({
     ok: true,
-    service: 'bot-gmail-buyer + ppob + apk-api (Cloudflare Workers, 3 bot + API aplikasi TokoPulsa)',
-    hint: 'GET /api/toko/catalog | GET /api/toko/info | GET /apk (unduh APK) | GET /health | GET /setup?secret=... | POST /webhook/main | POST /webhook/buyer | POST /webhook/ppob | POST /webhook/casaku',
+    service: 'tokopulsa (Cloudflare Workers, 1 bot PPOB + web toko + API aplikasi TokoPulsa)',
+    hint: 'GET / (web toko) | GET /api/toko/catalog | GET /api/toko/info | GET /apk (unduh APK) | GET /health | GET /setup?secret=... | POST /webhook/ppob | POST /webhook/casaku',
   });
 }
 

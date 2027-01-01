@@ -30,7 +30,7 @@ jobs:
 
       # 🟩 FIX: WAJIB regenerasi bundle sebelum deploy!
       # Worker menjalankan kode dari shims/bundled-files.js (snapshot base64
-      # seluruh src/). Tanpa langkah ini, perubahan di src/ (bot-buyer.js,
+      # seluruh src/). Tanpa langkah ini, perubahan di src/ (bot-ppob.js,
       # qris-anime-bg.js, styleppob.js, dll) TIDAK PERNAH ikut ter-deploy —
       # worker terus memakai snapshot lama yang ter-commit di repo.
       - name: Regenerasi bundle (src/ -> shims/bundled-files.js)
@@ -42,7 +42,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           
 
-      - name: Pasang webhook Telegram (2 bot)
+      - name: Pasang webhook Telegram (1 bot: PPOB)
         env:
           WEBHOOK_URL: ${{ vars.WEBHOOK_URL }}
           WEBHOOK_SECRET: ${{ vars.WEBHOOK_SECRET }}

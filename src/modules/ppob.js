@@ -4358,9 +4358,6 @@ async function rkRouteMenu(ctx, txt) {
         case '🧩 Sewa Script Tunneling':
             await ctxReplyWithBanner(ctx, `🧩 <b>SEWA SCRIPT TUNNELING</b>\n\nKlik tombol di bawah untuk membuka bot sewa script:`, { reply_markup: { inline_keyboard: [[{ text: '🔗 Buka Bot Sewa Script', url: 'https://t.me/RegisterrIP_bot' }]] } });
             return true;
-        case '💼 Freelance Akun Gmail':
-            await ctxReplyWithBanner(ctx, `💼 <b>FREELANCE AKUN GMAIL</b>\n\nKlik tombol di bawah untuk membuka bot freelance:`, { reply_markup: { inline_keyboard: [[{ text: '🔗 Buka Bot Freelance Gmail', url: 'https://t.me/buatgmail2bot' }]] } });
-            return true;
     }
     return false;
 }
@@ -4372,7 +4369,7 @@ const RK_KNOWN_TEXTS = new Set([
     '💰 Cek Saldo', '🧾 Riwayat', '💳 TopUp Saldo', '🎁 Ajak Teman', '🛒 Reseller',
     '📡 Beli Kuota', '📱 Beli Pulsa', '⏳ Masa Aktif', '🎮 TopUp Game', '⚡ Token PLN',
     '👛 TopUp E-Wallet', '➡️ Next', '⬅️ Back', '⬅️ Prev', '⬅️ Kembali',
-    '🛡️ Panel Admin', '🧩 Sewa Script Tunneling', '💼 Freelance Akun Gmail',
+    '🛡️ Panel Admin', '🧩 Sewa Script Tunneling',
     '✍️ Masukan Nominal', '💰 Rp5.000', '💰 Rp10.000', '💰 Rp20.000', '💰 Rp50.000',
     '🚫 QRIS Otomatis OFF', '📋 Salin Link Referral', '🏧 TopUp Saldo Sekarang',
 ]);

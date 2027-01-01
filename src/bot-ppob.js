@@ -1,12 +1,12 @@
 // ==========================================================
-// ⚡ BOT PPOB (TOKEN KE-3) — bot-ppob.js
-// 🟩 MERGE-3BOT: hasil gabungan BOT-DIGITAL BUYER (modul PPOB OkeConnect
-//   H2H dari app.js HUB) + bot-gmail-buyer (repo Workers).
+// ⚡ BOT PPOB — bot-ppob.js
+// 🟩 [UPDATE 2027-01-01] BOT GMAIL & BOT BUYER DIHAPUS — bot PPOB kini
+//   SATU-SATUNYA bot Telegram dalam 1 proses / 1 deploy Workers.
+//   (Sebelumnya: 3 bot — Gmail, Buyer Toko Gmail, dan PPOB ini.)
 // ----------------------------------------------------------
-// 1 PROSES / 1 DEPLOY — 3 BOT dengan 3 TOKEN dari @BotFather:
-//   1) Bot utama Gmail   -> src/seting.json      (app.js)
-//   2) Bot buyer Toko    -> src/seting-buyer.js  (bot-buyer.js)
-//   3) Bot PPOB (ini)    -> src/seting-ppob.js   (bot-ppob.js)  ← BARU
+// Konfigurasi:
+//   Bot PPOB (ini) -> src/seting-ppob.js   (token & admin)
+//   Fallback OKEC  -> src/seting.json      (OKEC_MEMBER_ID dst.)
 //
 // - Modul PPOB lengkap dipindah verbatim dari BOT-DIGITAL BUYER:
 //   modules/ppob.js + menuppob.js + notipppob.js + depositppob.js
@@ -81,11 +81,12 @@ function bacaVersiBotJson() {
 const DEFAULT_BOT_VERSION = bacaVersiBotJson();
 
 if (!BOT_TOKEN || /^MASUKAN_/i.test(BOT_TOKEN)) {
-    console.log('⏭️  [PPOB] BOT_TOKEN di seting-ppob.js masih kosong/placeholder — Bot PPOB (token ke-3) TIDAK dijalankan (bot utama & buyer tetap jalan normal).');
+    console.log('⏭️  [PPOB] BOT_TOKEN di seting-ppob.js masih kosong/placeholder — Bot PPOB TIDAK dijalankan (ini satu-satunya bot).');
     console.log('   👉 Buat bot ke-3 di @BotFather lalu isi BOT_TOKEN di src/seting-ppob.js, commit -> auto-deploy.');
 } else if (!/^\d+:[A-Za-z0-9_-]+$/.test(BOT_TOKEN)) {
     console.log('❌ [PPOB] BOT_TOKEN di seting-ppob.js formatnya salah (harusnya 123456789:AAxxxx...) — Bot PPOB TIDAK dijalankan.');
 }
+
 
 const __PPOB_OK = !!BOT_TOKEN && /^\d+:[A-Za-z0-9_-]+$/.test(BOT_TOKEN) && !/^MASUKAN_/i.test(BOT_TOKEN);
 
@@ -555,14 +556,14 @@ function __ppobLaunchError(err) {
     __guardLog('bot-merger-errors.log', `[${new Date().toISOString()}] PPOB LAUNCH GAGAL: ${__pmsg}\n${(err && err.stack) || ''}\n\n`);
     if (String(__pcode) === '409' || String(__pmsg).includes('409')) {
         console.error('\n🚨 [PPOB] GAGAL 409: TOKEN PPOB SEDANG DIPAKAI PROSES LAIN (Conflict).');
-        console.error('   👉 Pastikan BOT_TOKEN di seting-ppob.js BEDA dengan seting.json & seting-buyer.js.');
+        console.error('   👉 Pastikan BOT_TOKEN di seting-ppob.js valid & tidak dipakai proses lain.');
         console.error('   👉 Matikan instance lama yang masih polling token yang sama, lalu restart.');
     } else if (String(__pcode) === '401' || String(__pmsg).includes('401')) {
         console.error('\n🚨 [PPOB] GAGAL 401: TOKEN BOT PPOB SALAH. Periksa BOT_TOKEN di seting-ppob.js, lalu redeploy/restart.');
     } else {
         console.error('❌ [PPOB] Gagal start bot:', __pmsg);
     }
-    console.error('➡️  Bot utama & bot buyer tetap berjalan normal.\n');
+    console.error('➡️  Bot PPOB standby — perbaiki token lalu restart.\n');
 }
 
 async function startPpobBot() {
@@ -598,7 +599,7 @@ async function startPpobBot() {
             const me = await bot.telegram.getMe().catch(() => null);
             if (me && me.username) global.__PPOB_BOT_USERNAME = me.username;
         } catch (e) {}
-        console.log('🟦 [WORKERS] Bot PPOB siap (mode webhook) — 3 bot aktif: main + buyer + ppob.');
+        console.log('🟦 [WORKERS] Bot PPOB siap (mode webhook) — 1 bot aktif: ppob (Gmail & Buyer sudah dihapus).');
         return;
     }
 

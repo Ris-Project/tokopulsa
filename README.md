@@ -1,3 +1,10 @@
+> ## 🟩 UPDATE 2027-01-01 — BOT GMAIL & BOT BUYER DIHAPUS
+>
+> Permintaan owner: **bot Gmail** & **bot Buyer (Toko Gmail) sudah DIHAPUS** dari repo ini.
+> Kini hanya **1 bot** yang jalan: **⚡ Bot PPOB (OkeConnect H2H)** — `src/bot-ppob.js`, token di `src/seting-ppob.js`.
+> Web toko TokoPulsa (`/`) + API aplikasi (`/api/toko/*`, `/apk`) + sinkron `databaseglobal.json` ke GitHub tetap berjalan (dimuat oleh bot-ppob.js).
+> Dokumen di bawah ini adalah dokumentasi versi LAMA (3 bot) — hanya dipertahankan sebagai referensi sejarah.
+
 Bot Gmail + Bot Buyer + Bot PPOB 
 Cloudflare Workers (3 Token Bot)
 

@@ -1,7 +1,7 @@
 {
-  "name": "bot-gmail-buyer",
-  "version": "1.0.0",
-  "description": "Bot Telegram Gmail + Bot Buyer (Toko Gmail). 1 token bot utama (tugas Gmail, reward & withdraw DANA) + 1 token bot buyer (jual stok Gmail via QRIS APIQris — app.apiqris.com). Jalankan di panel hosting (Pterodactyl dkk.): start command npm start.",
+  "name": "tokopulsa",
+  "version": "2.0.0",
+  "description": "Bot PPOB TokoPulsa (OkeConnect H2H: pulsa/kuota/PLN/game/e-wallet) — satu-satunya bot (bot Gmail & Buyer sudah dihapus). Jalankan di panel hosting (Pterodactyl dkk.): start command npm start.",
   "main": "app.js",
   "scripts": {
     "start": "node app.js"

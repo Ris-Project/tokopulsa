@@ -1724,11 +1724,8 @@ module.exports = function initWebKuota(CTX) {
             t = String(t || '').trim();
             if (/^\d+:[A-Za-z0-9_-]+$/.test(t) && out.indexOf(t) < 0) out.push(t);
         };
-        try {
-            const j = JSON.parse(fs.readFileSync(path.join(__dirname, 'seting.json'), 'utf8'));
-            pushTok(j && j.BOT_TOKEN);
-        } catch (e) {}
-        try { pushTok(require('./seting-buyer.js') && require('./seting-buyer.js').BOT_TOKEN); } catch (e) {}
+        // 🟩 [2027-01-01] bot Gmail & Buyer dihapus — notif web & hitung
+        //   subscriber channel hanya memakai token BOT PPOB.
         try { pushTok(require('./seting-ppob.js') && require('./seting-ppob.js').BOT_TOKEN); } catch (e) {}
         return out;
     })();
