@@ -2430,6 +2430,10 @@ module.exports = function initWebKuota(CTX) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d8a7c">
+<!-- 🟩 REQ-OWNER (2027-01-01): penanda mode APLIKASI (APK Android, UA
+     "TokoPulsaAPK") — dipasang SEBELUM CSS supaya gaya khusus APK
+     (icon lebih kecil, html[data-apk]) aktif sejak paint pertama. -->
+<script>try{if(navigator.userAgent&&navigator.userAgent.indexOf('TokoPulsaAPK')>-1){document.documentElement.setAttribute('data-apk','1')}}catch(e){}</script>
 <!-- 🟩 PWA-APP MODE (2026-12-11): tampilan seperti aplikasi asli —
      installable ke homescreen (Add to Home Screen), jalan STANDALONE tanpa
      address bar browser, ikon app sendiri, status bar transparan di iOS. -->
@@ -2791,6 +2795,24 @@ footer{padding:18px 0 92px;text-align:center;color:var(--mut);font-size:11px}
 /* 🟩 REQ-OWNER: SEMUA TEKS TEBAL — bold global di seluruh halaman web.
    Bobot dasar 700 (bold); judul/angka penting tetap 800-900 (lebih tebal). */
 *{font-weight:700}
+/* 🟩 REQ-OWNER (2027-01-01): di APLIKASI (APK Android — WebView dgn UA
+   "TokoPulsaAPK", penanda html[data-apk]) SEMUA ICON DIKECILKAN SEDIKIT
+   supaya tampilan lebih ringkas & tidak terlalu besar di layar HP.
+   Hanya berlaku di aplikasi — web di browser tetap ukuran lama.
+   Ringkasan pengecilan (±14-16%):
+   • Menu cepat  (.qa-ic)  : 50px -> 42px (icon dalam 24 -> 20)
+   • Tile logo   (.tb)     : 58px -> 50px (logo/svg ikut mengecil otomatis)
+   • Nav bawah   (.nic)    : 36px -> 31px (icon dalam 22 -> 19)
+   • Tombol atas (.hbtn)   : 36px -> 31px (icon dalam 19 -> 16) */
+html[data-apk] .qa-ic{width:42px;height:42px;border-radius:14px}
+html[data-apk] .qa-ic svg{width:20px;height:20px}
+html[data-apk] .qa2{gap:5px}
+html[data-apk] .tb{width:50px;height:50px;border-radius:15px}
+html[data-apk] .tb svg{width:20px;height:20px}
+html[data-apk] .nav button .nic{width:31px;height:31px;border-radius:10px}
+html[data-apk] .nav button .nic svg{width:19px;height:19px}
+html[data-apk] .hbtn{width:31px;height:31px}
+html[data-apk] .hbtn svg{width:16px;height:16px}
 </style>
 </head>
 <body>
