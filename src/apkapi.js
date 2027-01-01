@@ -301,6 +301,34 @@ module.exports = function initApkApi(CTX) {
     }
 
     // ------------------------------------------------------
+    // 🟩 AUTO-UPDATE (2027-01-01): VERSI APK TERBARU utk pembaruan otomatis
+    //   Sumber: version.json yang di-upload workflow build ke Release
+    //   "latest" (berisi version_code/version_name/apk_url). Di-cache
+    //   10 menit supaya GitHub tidak dipanggil tiap request.
+    //   Dipakai APK sbg fallback bila GitHub langsung tidak terjangkau.
+    // ------------------------------------------------------
+    const APK_VERSION_URL = 'https://github.com/Ris-Project/tokopulsa/releases/latest/download/version.json';
+    let __apkVerCache = { at: 0, data: null };
+
+    async function getLatestApkVersion(force) {
+        const now = Date.now();
+        if (!force && __apkVerCache.data && (now - __apkVerCache.at) < 10 * 60 * 1000) return __apkVerCache.data;
+        const res = await fetch(APK_VERSION_URL + '?t=' + now, { redirect: 'follow' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const j = JSON.parse(await res.text());
+        const code = Number((j && (j.version_code || j.versionCode)) || 0);
+        if (!code) throw new Error('version.json tidak valid');
+        const data = {
+            version_code: code,
+            version_name: String((j && j.version_name) || ('1.0.' + code)),
+            apk_url: String((j && j.apk_url) || APK_RELEASE_URL),
+            updated_at: String((j && j.updated_at) || ''),
+        };
+        __apkVerCache = { at: now, data };
+        return data;
+    }
+
+    // ------------------------------------------------------
     // ROUTER (dipasang sebagai globalThis.__TOKOAPK_FETCH)
     // ------------------------------------------------------
     async function handle(request, url) {
@@ -337,6 +365,24 @@ module.exports = function initApkApi(CTX) {
                 products,
                 total: products.length,
             });
+        }
+
+        // 🟩 AUTO-UPDATE: versi APK terbaru (fallback aplikasi bila GitHub
+        //   langsung tidak bisa diakses dari jaringan tertentu)
+        if (pathName === '/api/toko/app-version') {
+            try {
+                const v = await getLatestApkVersion(url.searchParams.get('force') === '1');
+                return json({
+                    ok: true, type: 'tokopulsa_app_version_v1',
+                    updated: nowIso(),
+                    version_code: v.version_code,
+                    version_name: v.version_name,
+                    apk_url: v.apk_url,
+                    latest: v,
+                });
+            } catch (e) {
+                return json({ ok: false, error: 'versi terbaru tidak diketahui: ' + String((e && e.message) || e) }, 502);
+            }
         }
 
         return json({ ok: false, error: 'route tidak dikenal (APK-API)' }, 404);

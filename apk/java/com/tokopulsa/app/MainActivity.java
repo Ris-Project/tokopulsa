@@ -2,16 +2,22 @@ package com.tokopulsa.app;
 
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -130,6 +136,18 @@ public class MainActivity extends Activity {
     private String channel = "@TokoPulsaa";
     private String apkUrl = "https://github.com/Ris-Project/tokopulsa/releases/latest/download/TokoPulsa.apk";
     private String catalogUpdated = "";
+
+    // ==== 🟩 AUTO-UPDATE (2027-01-01 — permintaan pemilik) ====
+    // Setiap ada versi baru, aplikasi MENGECEK & MENGUNDUH OTOMATIS.
+    // Sumber versi: version.json di Release "latest" (di-upload CI),
+    // fallback endpoint worker /api/toko/app-version. Bila version_code
+    // > versi terpasang dan versi itu belum pernah diunduh → APK baru
+    // diunduh OTOMATIS via DownloadManager (notifikasi muncul), lalu
+    // layar install dibuka sendiri begitu unduhan selesai.
+    private static final String APK_VERSION_URL =
+            "https://github.com/Ris-Project/tokopulsa/releases/latest/download/version.json";
+    private static final long UPDATE_CHECK_INTERVAL_MS = 30L * 60L * 1000L; // cek maks tiap 30 menit
+    private BroadcastReceiver updateReceiver;
 
     private String selectedCategory = "";
     private String query = "";
@@ -413,12 +431,18 @@ public class MainActivity extends Activity {
 
         // 🟩 BUKA TOKO WEB (layar utama): login, beli, top up — seperti di web
         loadStore(STORE_HOME);
+
+        // 🟩 AUTO-UPDATE: pasang penerima "unduhan selesai" — begitu APK
+        //    pembaruan selesai diunduh, layar install dibuka otomatis.
+        registerUpdateReceiver();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         autoRefreshMaybe();
+        // 🟩 AUTO-UPDATE: cek versi baru tiap aplikasi aktif (dibatasi 30 menit)
+        checkAppUpdate();
         main.postDelayed(autoTick, 45000L);
         if (webView != null) { try { webView.onResume(); } catch (Throwable ignore) { } }
     }
@@ -429,6 +453,12 @@ public class MainActivity extends Activity {
         main.removeCallbacks(autoTick);
         if (webView != null) { try { webView.onPause(); } catch (Throwable ignore) { } }
         try { CookieManager.getInstance().flush(); } catch (Throwable ignore) { }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        try { if (updateReceiver != null) { unregisterReceiver(updateReceiver); updateReceiver = null; } } catch (Throwable ignore) { }
     }
 
     @Override
@@ -749,6 +779,142 @@ public class MainActivity extends Activity {
             try { r.close(); } catch (Throwable ignore) { }
         }
         return b.toString();
+    }
+
+    // ============================================================
+    // 🟩 AUTO-UPDATE (2027-01-01 — permintaan pemilik):
+    //    "setiap ada updatean otomatis download di aplikasi".
+    //    1) Saat aplikasi aktif, cek version.json di Release "latest"
+    //       (fallback endpoint worker). Cek maksimal tiap 30 menit.
+    //    2) version_code baru > versi terpasang & belum pernah diunduh
+    //       → APK baru diunduh OTOMATIS (DownloadManager + notifikasi).
+    //    3) Unduhan selesai → layar install dibuka sendiri (Android 8+
+    //       butuh izin "Install aplikasi tidak dikenal" — sekali saja).
+    // ============================================================
+    private int ownVersionCode() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionCode;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private void registerUpdateReceiver() {
+        try {
+            if (updateReceiver != null) return;
+            updateReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    try {
+                        if (intent == null) return;
+                        long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                        SharedPreferences p = getSharedPreferences("tokopulsa", MODE_PRIVATE);
+                        long saved = p.getLong("upd_dl_id", -1);
+                        if (id > 0 && saved == id) openDownloadedApk(id);
+                    } catch (Throwable ignore) { }
+                }
+            };
+            registerReceiver(updateReceiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+        } catch (Throwable ignore) { }
+    }
+
+    private void checkAppUpdate() {
+        // pembatas: maksimal sekali per 30 menit (hemat kuota & baterai)
+        try {
+            SharedPreferences p = getSharedPreferences("tokopulsa", MODE_PRIVATE);
+            long last = p.getLong("upd_last_check", 0L);
+            if (System.currentTimeMillis() - last < UPDATE_CHECK_INTERVAL_MS) return;
+            p.edit().putLong("upd_last_check", System.currentTimeMillis()).apply();
+        } catch (Throwable ignore) { }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                int own = ownVersionCode();
+                if (own <= 0) return;
+                // Sumber versi (dicoba berurutan): GitHub Release → worker utama → cadangan
+                String[][] srcs = new String[][]{
+                    {APK_VERSION_URL, "github-release"},
+                    {STORE_HOME + "api/toko/app-version?t=", "worker"},
+                    {STORE_FALLBACKS[0] + "api/toko/app-version?t=", "worker-cadangan-1"},
+                    {STORE_FALLBACKS[1] + "api/toko/app-version?t=", "worker-cadangan-2"},
+                };
+                JSONObject found = null;
+                for (int i = 0; i < srcs.length && found == null; i++) {
+                    try {
+                        String raw = httpGet(srcs[i][0] + System.currentTimeMillis());
+                        JSONObject o = new JSONObject(raw);
+                        JSONObject c = o.optJSONObject("latest");
+                        if (c == null) c = o;
+                        int code = c.optInt("version_code", c.optInt("versionCode", 0));
+                        if (code <= 0) throw new Exception("version_code tidak ada");
+                        if (!c.has("apk_url") || c.optString("apk_url", "").length() == 0) c.put("apk_url", apkUrl);
+                        if (!c.has("version_name")) c.put("version_name", "1.0." + code);
+                        found = c;
+                    } catch (Throwable ignore) { /* coba sumber berikutnya */ }
+                }
+                if (found == null) return;
+                final int latest = found.optInt("version_code", 0);
+                final String vName = found.optString("version_name", "1.0." + latest);
+                final String dlUrl = found.optString("apk_url", apkUrl);
+                if (latest <= own) return; // aplikasi sudah versi terbaru
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        startUpdateDownload(latest, vName, dlUrl);
+                    }
+                });
+            }
+        }, "tokopulsa-update").start();
+    }
+
+    private void startUpdateDownload(int code, String vName, String url) {
+        try {
+            SharedPreferences p = getSharedPreferences("tokopulsa", MODE_PRIVATE);
+            // anti unduh berulang: versi yang sudah pernah diunduh dilewati
+            if (p.getInt("upd_last_dl", 0) >= code) return;
+            p.edit().putInt("upd_last_dl", code).apply();
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+            req.setTitle("TokoPulsa " + vName);
+            req.setDescription("Pembaruan aplikasi — diunduh otomatis");
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setMimeType("application/vnd.android.package-archive");
+            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "TokoPulsa-update-" + code + ".apk");
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (dm == null) return;
+            long id = dm.enqueue(req);
+            p.edit().putLong("upd_dl_id", id).apply();
+            Toast.makeText(this, "Pembaruan TokoPulsa " + vName + " ditemukan \u2014 mengunduh otomatis\u2026", Toast.LENGTH_LONG).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Gagal memulai unduh pembaruan: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openDownloadedApk(long id) {
+        try {
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (dm == null) return;
+            Uri uri = dm.getUriForDownloadedFile(id);
+            if (uri == null) return;
+            // Android 8+: izin "Install aplikasi tidak dikenal" wajib sekali diaktifkan
+            if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                Toast.makeText(this, "Izinkan \u201cInstall aplikasi tidak dikenal\u201d untuk TokoPulsa, lalu buka file dari folder Download.", Toast.LENGTH_LONG).show();
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Throwable ignore) { }
+                return;
+            }
+            Intent it = new Intent(Intent.ACTION_VIEW);
+            it.setDataAndType(uri, "application/vnd.android.package-archive");
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                startActivity(it);
+                Toast.makeText(this, "Pembaruan siap dipasang \u2014 ikuti langkah install.", Toast.LENGTH_LONG).show();
+            } catch (Throwable t2) {
+                Toast.makeText(this, "Pembaruan sudah terunduh di folder Download.", Toast.LENGTH_LONG).show();
+            }
+        } catch (Throwable ignore) { }
     }
 
     // ---------- rendering ----------

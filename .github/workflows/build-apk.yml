@@ -60,12 +60,19 @@ jobs:
 
           - Katalog pulsa/kuota/PLN/game/e-wallet dari bot PPOB (OkeConnect) - harga sudah termasuk markup & promo admin.
           - Katalog bawaan tertanam: buka aplikasi langsung tampil tanpa internet.
-          - Tombol Beli membuka Bot Telegram resmi (@TokoPulsax_bot) - pembayaran & admin tetap di bot.
+          - Pembaruan otomatis: aplikasi cek version.json di release ini - kalau ada build baru, APK langsung diunduh otomatis di dalam aplikasi.
+          - Tombol Beli membuka toko web di dalam aplikasi - pembayaran & admin tetap lewat bot PPOB (@TokoPulsax_bot).
 
           APK di-zipalign dan di-sign (scheme v1+v2+v3) - bisa langsung ter-install menggantikan versi sebelumnya.
           EOF
           )
+          # 🟩 AUTO-UPDATE (2027-01-01): version.json = penanda versi terbaru.
+          #   Aplikasi mengambil file ini untuk cek pembaruan otomatis.
+          VC=$((100 + GITHUB_RUN_NUMBER))
+          printf '{"format":"tokopulsa-apk-version","version_code":%d,"version_name":"1.0.%d","apk_url":"https://github.com/Ris-Project/tokopulsa/releases/latest/download/TokoPulsa.apk","updated_at":"%s"}\n' \
+            "$VC" "$VC" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > apk/dist/version.json
+          echo "version.json: $(cat apk/dist/version.json)"
           gh release view latest >/dev/null 2>&1 || \
             gh release create latest --title "TokoPulsa (build otomatis)" --notes "$NOTES"
-          gh release upload latest apk/dist/TokoPulsa.apk --clobber
+          gh release upload latest apk/dist/TokoPulsa.apk apk/dist/version.json --clobber
           echo "Release latest diperbarui."

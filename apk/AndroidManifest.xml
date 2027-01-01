@@ -4,6 +4,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 🟩 AUTO-UPDATE (2027-01-01): APK pembaruan diunduh otomatis lalu
+         layar install dibuka — Android 8+ butuh izin ini (sekali saja,
+         dialog sistem "Install aplikasi tidak dikenal"). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
 
