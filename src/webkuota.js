@@ -2358,9 +2358,9 @@ module.exports = function initWebKuota(CTX) {
 <link rel="icon" href="/icon-512.png?v=17" sizes="512x512" type="image/png">
 <title>` + storeName + ` — Beli Pulsa, Kuota & PPOB</title>
 <style>
-:root{--t1:#2E86F5;--t2:#0B52E8;--t3:#1668E8;--tdk:#0946B8;--bg:#EAF3FE;--card:#ffffff;--line:#E3EEFB;--txt:#151530;--mut:#5A6B85;--err:#d64545}
+:root{--t1:#2E7BFF;--t2:#0F5BE0;--t3:#1D6FF2;--tdk:#0B47B8;--bg:#EEF2FB;--card:#ffffff;--line:#DCE4F2;--txt:#1B2B4B;--mut:#7C8AA5;--err:#d64545}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:#D6E3F2;color:var(--txt);min-height:100vh;display:flex;justify-content:center}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:#E3E9F4;color:var(--txt);min-height:100vh;display:flex;justify-content:center}
 /* 🟩 PWA-APP MODE (2026-12-11) — rasa aplikasi asli:
    tanpa zoom double-tap (touch-action), tanpa bounce/pull-to-refresh browser
    (overscroll), teks UI tak bisa diseleksi (kecuali input & chat), gambar
@@ -2378,32 +2378,32 @@ input,select,textarea{user-select:text;-webkit-user-select:text}
 .chips{scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 #app{width:100%;max-width:480px;min-height:100vh;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column;box-shadow:0 0 34px rgba(0,0,0,.10)}
-header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#2E86F5,#1668E8);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px}
+header{position:sticky;top:0;z-index:20;background:var(--bg);color:var(--txt);padding:calc(12px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px}
 /* 🟩 rev.12: logo header = IMG ikon aplikasi asli (rounded, spt di homescreen) */
 .hlogo{width:38px;height:38px;border-radius:12px;box-shadow:0 2px 7px rgba(8,20,60,.30);flex:none}
 .hmid{flex:1;min-width:0}
-.hgreet{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hstore{font-size:10.5px;opacity:.88;font-weight:700;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hgreet{font-size:14.5px;font-weight:800;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hstore{font-size:10.5px;opacity:1;color:var(--mut);font-weight:700;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hacts{display:flex;gap:8px}
-.hbtn{width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.hbtn{width:36px;height:36px;border-radius:50%;border:none;background:#DDE8FB;color:#1D6FF2;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 /* 🟩 REFRESH MODE APLIKASI (2026-12-11): gelembung indikator tarik-turun —
    muncul di bawah header saat layar digeser ke bawah dari posisi paling atas,
    memutar saat memuat, lalu hilang. Seperti indikator refresh aplikasi asli. */
 #ptr{position:fixed;top:calc(68px + env(safe-area-inset-top));left:50%;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:#fff;box-shadow:0 3px 14px rgba(8,20,60,.25);display:none;align-items:center;justify-content:center;z-index:45;opacity:0;pointer-events:none;transition:opacity .15s}
 #ptr .pspin{width:18px;height:18px;border:2.5px solid #D7E6FA;border-top-color:var(--t3);border-radius:50%;animation:sp 1s linear infinite}
 #ptr.on{display:flex;opacity:1}
-.hbtn svg{color:#fff}
+.hbtn svg{color:currentColor}
 main{flex:1;padding:0 14px;min-height:320px}
-.hero{background:linear-gradient(180deg,rgba(22,104,232,.92) 0%,rgba(22,104,232,.85) 52%,rgba(22,104,232,0) 100%);margin:0 -14px 2px;padding:4px 14px 24px}
-.saldo-card{background:#fff;border-radius:28px;box-shadow:0 10px 26px rgba(8,20,60,.22);padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hero{background:transparent;margin:0 -14px 2px;padding:4px 14px 24px}
+.saldo-card{background:#fff;border-radius:28px;box-shadow:0 2px 10px rgba(27,43,75,.08);padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .s-lab{font-size:12px;color:var(--mut);font-weight:800;letter-spacing:.6px}
-.s-amt{font-size:25px;font-weight:900;color:#151530}
-.qa-row{display:flex;background:#fff;border-radius:26px;padding:15px 8px;margin-top:10px;box-shadow:0 8px 20px rgba(8,20,60,.15)}
+.s-amt{font-size:25px;font-weight:900;color:#1B2B4B}
+.qa-row{display:flex;background:#fff;border-radius:26px;padding:15px 8px;margin-top:10px;box-shadow:0 2px 10px rgba(27,43,75,.07)}
 /* 🟩 TAMPILAN BARU (2027-01-01): tema tunggal sesuai screenshot owner —
    latar gradien biru penuh, kartu putih membulat, tile biru muda #DBE9FC
    dengan ikon biru #1668E8, aksen oranye & kuning. Sistem 30 tema DIHAPUS. */
 .qa2{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;background:none;border:none;font-family:inherit;min-width:0}
-.qa-ic{width:56px;height:56px;border-radius:18px;background:#DBE9FC;color:#1668E8;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 10px rgba(11,82,184,.25);transition:transform .12s ease}
+.qa-ic{width:56px;height:56px;border-radius:18px;background:#DCE7FA;color:#1D6FF2;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(27,43,75,.08);transition:transform .12s ease}
 .qa2:active .qa-ic{transform:scale(.93)}
 .qa2 .lbl{font-size:11px;font-weight:700;color:var(--qa-lab,var(--txt));line-height:1.25;text-align:center;word-break:break-word}
 /* 🟩 REQ-OWNER (2026-12-03 v3.8): karosel DISEDERHANAKAN jadi 720x210 (sama
@@ -2413,8 +2413,8 @@ main{flex:1;padding:0 14px;min-height:320px}
    ringkas di atas bg gradient senada, BUKAN di-crop.
    (pelajaran v2: object-fit:cover memotong ±36% bagian bawah; v3.6 hanya
    memangkas area kosong 720x380→720x344; v3.8: re-komposisi penuh 720x210.) */
-.ban{position:relative;border-radius:20px;overflow:hidden;margin-top:12px;aspect-ratio:720/210;height:auto;box-shadow:0 8px 22px rgba(8,20,60,.24)}
-.ban .bs{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:16px 64px 16px 18px;opacity:0;transition:opacity .55s;background:linear-gradient(135deg,#0A3BBF 0%,#1668E8 68%,#2E86F5 100%)}
+.ban{position:relative;border-radius:20px;overflow:hidden;margin-top:12px;aspect-ratio:720/210;height:auto;box-shadow:0 3px 12px rgba(27,43,75,.12)}
+.ban .bs{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:16px 64px 16px 18px;opacity:0;transition:opacity .55s;background:linear-gradient(135deg,#2E7BFF 0%,#0F5BE0 100%)}
 .ban .bs::before{content:'';position:absolute;right:-34px;top:-44px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.12)}
 .ban .bs::after{content:'';position:absolute;right:26px;bottom:-64px;width:130px;height:130px;border-radius:50%;background:rgba(255,212,0,.20)}
 .ban .bs.on{opacity:1}
@@ -2438,13 +2438,13 @@ main{flex:1;padding:0 14px;min-height:320px}
 .dots i{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.45)}
 .dots i.on{background:#fff;width:15px}
 .sect{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px}
-.sect h2{font-size:15.5px;font-weight:800;margin-bottom:0}
-.pill{border:1.5px solid #F5820B;color:#F5820B;background:#fff;font-size:10px;font-weight:800;padding:4px 10px;border-radius:99px;letter-spacing:.4px}
+.sect h2{font-size:17px;font-weight:800;margin-bottom:0}
+.pill{border:1.5px solid var(--t3);color:var(--t3);background:#fff;font-size:10px;font-weight:800;padding:4px 10px;border-radius:99px;letter-spacing:.4px}
 /* 🟩 REVISI 3.3 (v9.96) — pemisah garis berlabel antar grup kategori di Beranda:
    label kecil + badge jumlah + garis tipis memudar (beda dgn .sect lama). */
 .sdiv{display:flex;align-items:center;gap:9px;margin:16px 2px 9px}
-.sdiv .sdl{font-size:13.5px;font-weight:800;white-space:nowrap}
-.sdiv .sdn{background:#F5820B;color:#fff;font-size:9.5px;font-weight:800;min-width:20px;padding:2.5px 7px;border-radius:99px;text-align:center;letter-spacing:.3px}
+.sdiv .sdl{font-size:16px;font-weight:800;white-space:nowrap}
+.sdiv .sdn{background:var(--t3);color:#fff;font-size:9.5px;font-weight:800;min-width:20px;padding:2.5px 7px;border-radius:99px;text-align:center;letter-spacing:.3px}
 .sdiv .sdline{flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--line) 0%,var(--line) 55%,transparent 100%);min-width:26px}
 /* 🟩 REVISI 3.2 (v9.95) — REQ-OWNER: "perbaris 5 jangan 4" — grid makin kompak.
    🟩 REVISI 3.4 (v9.97) — REQ-OWNER (2026-12-11): "grid perbaris 4 jangan 5,
@@ -2454,22 +2454,22 @@ main{flex:1;padding:0 14px;min-height:320px}
 .grid{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 5px;padding:2px 0 6px}
 .tile{width:calc((100% - 15px)/4);display:flex;flex-direction:column;align-items:center;cursor:pointer;min-width:0}
 .tile:active{transform:scale(.96)}
-.tb{width:60px;height:60px;border-radius:20px;background:#fff;display:flex;align-items:center;justify-content:center;color:#1668E8;box-shadow:0 4px 12px rgba(8,20,60,.16)}
+.tb{width:60px;height:60px;border-radius:20px;background:#fff;display:flex;align-items:center;justify-content:center;color:#1D6FF2;box-shadow:0 2px 8px rgba(27,43,75,.08)}
 .btx{min-width:32px;height:26px;padding:0 6px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;letter-spacing:.3px}
 /* label tile: warna dari tema (--tile-lab) + rapi: max 2 baris dgn tinggi baris
    tetap supaya semua baris grid sejajar rata (tidak ada label menjulur). */
 .tl{font-size:11px;font-weight:700;color:var(--tile-lab,var(--txt));margin-top:5px;text-align:center;line-height:1.25;max-width:76px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.card{background:var(--card);border-radius:22px;padding:16px;margin-top:12px;box-shadow:0 6px 18px rgba(8,20,60,.14)}
+.card{background:var(--card);border-radius:22px;padding:16px;margin-top:12px;box-shadow:0 2px 10px rgba(27,43,75,.07)}
 h2{font-size:15.5px;margin-bottom:8px;font-weight:800}
 .mut{color:var(--mut);font-size:12.5px;line-height:1.55}
-.hero .mut,.authhero .mut,.atag{color:rgba(255,255,255,.92)}
+.hero .mut,.authhero .mut,.atag{color:var(--mut)}
 input,select{width:100%;background:#fff;border:1.5px solid var(--line);border-radius:12px;color:var(--txt);padding:12px 14px;font-size:16px;outline:none;margin-top:6px;font-family:inherit}
 input:focus{border-color:var(--t3)}
 label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;display:block;margin-top:12px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;border:none;border-radius:13px;padding:13px;font-size:15px;font-weight:800;cursor:pointer;margin-top:14px;background:linear-gradient(95deg,var(--t1),var(--t2));color:#fff;font-family:inherit;box-shadow:0 5px 14px rgba(22,104,232,.30)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;border:none;border-radius:14px;padding:13px;font-size:15px;font-weight:800;cursor:pointer;margin-top:14px;background:var(--t3);color:#fff;font-family:inherit;box-shadow:0 4px 12px rgba(29,111,242,.25)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.ghost{background:#fff;border:1.5px solid var(--t3);color:var(--t3);box-shadow:none}
-.btn.small{width:auto;padding:9px 14px;font-size:12.5px;border-radius:10px;margin-top:0}
+.btn.small{width:auto;padding:9px 16px;font-size:12.5px;border-radius:12px;margin-top:0}
 .tabs{display:flex;gap:6px;background:#DBE9FC;border-radius:13px;padding:4px;margin-bottom:6px}
 .tabs button{flex:1;border:none;background:transparent;color:var(--mut);padding:10px;border-radius:10px;font-weight:800;font-size:13.5px;cursor:pointer;font-family:inherit}
 .tabs button.on{background:var(--t3);color:#fff}
@@ -2538,12 +2538,12 @@ label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;displa
    (#2E86F5→#1668E8) penuh lebar layar, ornamen lingkaran lembut, avatar di
    tengah dgn ring putih, nama & nomor putih di dalam banner. Kartu channel
    Telegram (v4.1) tetap dihapus (v4.2). */
-.profbanner{position:relative;overflow:hidden;margin:12px -14px 0;background:linear-gradient(180deg,#2E86F5,#1668E8);border-radius:0;box-shadow:0 4px 14px rgba(22,104,232,.22);padding:22px 15px 18px;text-align:center;color:#fff}
+.profbanner{position:relative;overflow:hidden;margin:12px -14px 0;background:#fff;border-radius:24px;box-shadow:0 2px 10px rgba(27,43,75,.08);padding:22px 15px 18px;text-align:center;color:var(--txt)}
 .profbanner::before,.profbanner::after{content:'';position:absolute;border-radius:50%;background:rgba(255,255,255,.10)}
-.profbanner::before{width:130px;height:130px;top:-48px;left:-38px}
-.profbanner::after{width:180px;height:180px;bottom:-84px;right:-56px;background:rgba(255,255,255,.08)}
-.profbanner h2{margin-bottom:2px;color:#fff}
-.profbanner .mut{color:rgba(255,255,255,.88)}
+.profbanner::before{width:130px;height:130px;top:-48px;left:-38px;background:rgba(29,111,242,.06)}
+.profbanner::after{width:180px;height:180px;bottom:-84px;right:-56px;background:rgba(29,111,242,.05)}
+.profbanner h2{margin-bottom:2px;color:var(--txt)}
+.profbanner .mut{color:var(--mut)}
 .profbanner .avatar{position:relative;z-index:1;width:76px;height:76px;font-size:32px;border:3px solid rgba(255,255,255,.92);box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .profbanner h2,.profbanner .mut{position:relative;z-index:1}
 /* 🟩 REQ-OWNER (2026-12-04): wordmark TOKOPULSA (PNG transparan) di banner
@@ -2585,10 +2585,10 @@ label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;displa
    tiap tombol punya WARNA gradien sendiri (merah, oranye, hijau, toska, biru,
    indigo, ungu, pink). State terpilih = cincin putih dalam + membesar. */
 .quick-amts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
-.qa{border:none;background:#fff;color:#fff;border-radius:12px;padding:12px 2px;font-size:clamp(10.5px,3.3vw,12.5px);font-weight:800;cursor:pointer;text-align:center;white-space:nowrap;box-shadow:0 3px 8px rgba(12,42,110,.16);transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+.qa{border:1.5px solid var(--line);background:#fff;color:var(--txt);border-radius:12px;padding:12px 2px;font-size:clamp(10.5px,3.3vw,12.5px);font-weight:800;cursor:pointer;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(27,43,75,.06);transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease}
 .qa:hover{transform:translateY(-1px)}
 .qa:active{transform:scale(.95)}
-.qa.on{transform:scale(1.06);box-shadow:inset 0 0 0 2.5px rgba(255,255,255,.95),0 6px 14px rgba(12,42,110,.32);filter:brightness(.92) saturate(1.2)}
+.qa.on{transform:scale(1.04);border-color:var(--t3);background:var(--t3);color:#fff;box-shadow:0 4px 12px rgba(29,111,242,.30)}
 .spin{width:18px;height:18px;border:2.5px solid #D7E6FA;border-top-color:var(--t3);border-radius:50%;animation:sp 1s linear infinite;display:inline-block;vertical-align:-3px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hidden{display:none!important}
@@ -2607,11 +2607,11 @@ label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;displa
 .avatar{width:64px;height:64px;border-radius:50%;background:linear-gradient(160deg,var(--t1),var(--t2));color:#fff;font-size:27px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
 .prof{padding-top:20px}
 .saldo-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#EAF3FE;border-radius:14px;padding:12px 14px}
-.authhero{background:linear-gradient(180deg,#2E86F5,#1668E8 62%,rgba(22,104,232,0) 100%);margin:0 -14px;padding:26px 20px 30px;text-align:center}
+.authhero{background:transparent;margin:0 -14px;padding:26px 20px 30px;text-align:center}
 /* 🟩 rev.12: logo gerbang = IMG ikon aplikasi asli (rounded, spt di homescreen) */
 .alogo{width:64px;height:64px;border-radius:20px;box-shadow:0 4px 12px rgba(8,20,60,.28)}
-.aname{color:#fff;font-size:19px;font-weight:900;margin-top:10px;letter-spacing:.3px}
-.atag{color:rgba(255,255,255,.94);font-size:12.5px;line-height:1.55;margin-top:6px}
+.aname{color:var(--txt);font-size:19px;font-weight:900;margin-top:10px;letter-spacing:.3px}
+.atag{color:var(--mut);font-size:12.5px;line-height:1.55;margin-top:6px}
 .authcard{margin-top:6px}
 footer{padding:18px 0 128px;text-align:center;color:var(--mut);font-size:11px}
 /* 🟩 REQ-OWNER (2026-12-04): footer © COPYRIGHT jadi PELANGI BERKEDIP —
@@ -2624,26 +2624,20 @@ footer{padding:18px 0 128px;text-align:center;color:var(--mut);font-size:11px}
 }
 @keyframes rbmove{0%{background-position:0% 50%}100%{background-position:100% 50%}}
 @keyframes rbblink{0%,100%{opacity:1}50%{opacity:.4}}
-.nav{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:456px;background:#fff;border:1px solid #E3EEFB;border-radius:28px;display:flex;z-index:20;padding:8px 4px;box-shadow:0 10px 30px rgba(8,20,60,.30)}
-.nav button{flex:1;background:none;border:none;color:#5A6B85;padding:6px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:inherit}
+.nav{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:456px;background:#fff;border:1px solid #E6EDF7;border-radius:28px;display:flex;z-index:20;padding:8px 4px;box-shadow:0 6px 20px rgba(27,43,75,.12)}
+.nav button{flex:1;background:none;border:none;color:var(--mut);padding:6px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:inherit}
 .nav button span{font-size:10.5px;font-weight:700}
 .nav button.on{color:var(--t3)}
 /* 🟩 DESAIN BARU (2027-01-01): tab bawah sesuai screenshot owner — Beranda
    tile BIRU (aktif), Transaksi & Channel tile BIRU MUDA (#DBE9FC) + ikon biru,
    Info hijau, Akun ungu. Tab aktif menyala naik + glow senada. */
-.nav button .nic{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;margin:0 auto;opacity:.85;transition:transform .18s,box-shadow .18s,opacity .2s}
+/* 🟩 TEMA MINIMALIS (2027-01-01): nav putih — ikon BIRU SERAGAM; tab AKTIF =
+   tile biru royal + ikon putih; label aktif biru, lainnya abu. */
+.nav button .nic{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--t3);margin:0 auto;opacity:.85;transition:transform .18s,box-shadow .18s,opacity .2s}
 .nav button .nic svg{display:block}
-.nb-home .nic{background:linear-gradient(135deg,#1668E8,#2E86F5)}
-.nb-trx .nic{background:#DBE9FC;color:#1668E8}
-.nb-info .nic{background:linear-gradient(135deg,#4CD08A,#2FA96A)}
-.nb-akun .nic{background:linear-gradient(135deg,#B98BE8,#9B5FE0)}
-.nb-channel .nic{background:#DBE9FC;color:#1668E8}
-.nav button.on .nic{opacity:1;transform:translateY(-3px);box-shadow:0 5px 12px rgba(8,20,60,.30)}
-.nav button.on.nb-home{color:#1668E8}
-.nav button.on.nb-trx{color:#1668E8}
-.nav button.on.nb-info{color:#16a34a}
-.nav button.on.nb-akun{color:#9333ea}
-.nav button.on.nb-channel{color:#1668E8}
+.nb-home .nic,.nb-trx .nic,.nb-info .nic,.nb-akun .nic,.nb-channel .nic{background:transparent}
+.nav button.on .nic{background:var(--t3);color:#fff;opacity:1;transform:translateY(-2px);box-shadow:0 4px 10px rgba(29,111,242,.30)}
+.nav button.on{color:var(--t3)}
 /* 🟩 REQ-OWNER (2026-12-04 v9.51): tab Channel pakai LOGO TELEGRAM RESMI
    (lingkaran biru gradient #2AABEE→#229ED9 + pesawat putih) — bukan lagi
    outline pesawat polos tanpa warna. Chip .nic dibuat transparan agar logo
@@ -3559,7 +3553,7 @@ function openTopup(){
      termasuk biaya admin unik (anti bentrok antrean QRIS)" DIHAPUS dari web.
      Tombol nominal jadi 8, rapih (grid 4x2) & berwarna (gradien beda per tombol). */
   var amts=[1000,5000,10000,15000,20000,25000,50000,100000];
-  var qaBg=['linear-gradient(135deg,#ef4444,#dc2626)','linear-gradient(135deg,#f97316,#ea580c)','linear-gradient(135deg,#22c55e,#16a34a)','linear-gradient(135deg,#14b8a6,#0d9488)','linear-gradient(135deg,#3b82f6,#2563eb)','linear-gradient(135deg,#6366f1,#4f46e5)','linear-gradient(135deg,#a855f7,#9333ea)','linear-gradient(135deg,#ec4899,#db2777)'];
+  var qaBg=['','','','','','','','']; /* 🟩 TEMA MINIMALIS: nominal putih polos, pilihan = biru royal */
   var h='<h2>Top Up Saldo</h2><p class="mut">Minimal '+rp(cfg&&cfg.topup_min?cfg.topup_min:1000)+'</p>';
   h+='<div class="quick-amts">'+amts.map(function(a,i){return '<div class="qa" style="background:'+qaBg[i]+'" id="qa'+a+'" onclick="pickAmt('+a+')">'+rp(a)+'</div>'}).join('')+'</div>';
   h+='<label>Nominal Custom</label><input id="amtInput" inputmode="numeric" placeholder="Contoh: 30000" oninput="customAmt(this.value)">';
