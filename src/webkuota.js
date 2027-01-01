@@ -2348,7 +2348,11 @@ module.exports = function initWebKuota(CTX) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1668E8">
+<meta name="theme-color" content="#EEF2FB">
+<!-- 🟩 WEB-SEPERTI-APLIKASI (2027-01-01, REQ-OWNER "tampilan web disamakan
+     dengan aplikasi"): theme-color kini #EEF2FB TERANG persis seperti bar
+     status aplikasi — bilah alamat Chrome di HP ikut terang senada splash
+     aplikasi, bukan biru gelap lagi. -->
 <!-- 🟩 REQ-OWNER (2027-01-01): penanda mode APLIKASI (APK Android, UA
      "TokoPulsaAPK") — dipasang SEBELUM CSS supaya gaya khusus APK
      (icon lebih kecil, html[data-apk]) aktif sejak paint pertama. -->
@@ -2360,7 +2364,9 @@ module.exports = function initWebKuota(CTX) {
 <style>
 :root{--t1:#2E7BFF;--t2:#0F5BE0;--t3:#1D6FF2;--tdk:#0B47B8;--bg:#EEF2FB;--card:#ffffff;--line:#DCE4F2;--txt:#1B2B4B;--mut:#7C8AA5;--err:#d64545}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:#E3E9F4;color:var(--txt);min-height:100vh;display:flex;justify-content:center}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;display:flex;justify-content:center}
+/* 🟩 WEB-SEPERTI-APLIKASI (2027-01-01): latar luar kolom app kini #EEF2FB
+   senada aplikasi (dulu #E3E9F4 abu kebiruan — di layar lebar beda rasa). */
 /* 🟩 PWA-APP MODE (2026-12-11) — rasa aplikasi asli:
    tanpa zoom double-tap (touch-action), tanpa bounce/pull-to-refresh browser
    (overscroll), teks UI tak bisa diseleksi (kecuali input & chat), gambar
@@ -2716,9 +2722,44 @@ html[data-apk] .nav button .nic{width:31px;height:31px;border-radius:10px}
 html[data-apk] .nav button .nic svg{width:19px;height:19px}
 html[data-apk] .hbtn{width:31px;height:31px}
 html[data-apk] .hbtn svg{width:16px;height:16px}
+/* 🟩 WEB-SEPERTI-APLIKASI (2027-01-01): SPLASH COLD-START web — komposisi
+   PERSIS sama dengan splash aplikasi (logo TP 112px + nama 2 warna +
+   tagline + spinner + "Membuka toko..." di latar #EEF2FB). Muncul sejak
+   paint pertama saat halaman dibuka di browser, memudar halus begitu UI
+   siap (renderAuth/afterLogin) — buka web terasa seperti buka aplikasi. */
+#splash{position:fixed;inset:0;z-index:9999;background:#EEF2FB;display:flex;align-items:center;justify-content:center;transition:opacity .35s ease}
+#splash.off{opacity:0;pointer-events:none}
+.sp-box{display:flex;flex-direction:column;align-items:center;padding:0 24px}
+.sp-logo{width:112px;height:112px;border-radius:25px;box-shadow:0 4px 14px rgba(8,20,60,.16)}
+.sp-name{margin-top:14px;font-size:26px;font-weight:800;color:#1B2B4B;letter-spacing:.2px}
+.sp-name span{color:#1D6FF2}
+.sp-tag{margin-top:4px;font-size:12px;font-weight:600;color:#7C8AA5;text-align:center}
+.sp-spin{margin-top:18px;width:28px;height:28px;border:3px solid #D7E6FA;border-top-color:#1D6FF2;border-radius:50%;animation:sp 1s linear infinite}
+.sp-msg{margin-top:14px;font-size:12px;color:#7C8AA5}
 </style>
 </head>
 <body>
+<!-- 🟩 WEB-SEPERTI-APLIKASI: splash cold-start (lihat catatan di CSS). -->
+<div id="splash"><div class="sp-box">
+  <img class="sp-logo" src="/icon-512.png?v=18" alt="Logo TokoPulsa">
+  <div class="sp-name">Toko<span>Pulsa</span></div>
+  <div class="sp-tag">Beli Pulsa · Kuota · PPOB · Game</div>
+  <div class="sp-spin"></div>
+  <div class="sp-msg">Membuka toko...</div>
+</div></div>
+<script>
+/* Penyembunyi splash: dipanggil saat UI siap (renderAuth/afterLogin) atau
+   gagal-aman 10 dtk — di APK (data-apk) splash native sudah menutupi cold
+   start, splash web ini melanjutkannya mulus karena desainnya sama. */
+function __splashHide(){
+  var s=document.getElementById('splash');
+  if(s&&!s.classList.contains('off')){
+    s.classList.add('off');
+    setTimeout(function(){var x=document.getElementById('splash');if(x&&x.parentNode)x.parentNode.removeChild(x)},450);
+  }
+}
+setTimeout(__splashHide,10000);
+</script>
 <div id="app">
   <header>
     <img class="hlogo" src="/icon-192.png?v=18" alt="Logo toko">
@@ -2978,6 +3019,7 @@ function fmtTglDaftar(s){
 /* ---------- AUTH ---------- */
 function renderAuth(){
   $('nav').style.display='none';
+  __splashHide(); /* 🟩 WEB-SEPERTI-APLIKASI: UI gerbang siap -> splash pudar */
   /* 🟩 v10: pastikan header/footer toko kembali tampil (mis. sesi berakhir
      saat user sedang di tab Channel yang menyembunyikannya). */
   var hd=document.querySelector('header');if(hd)hd.style.display='flex';
@@ -3105,6 +3147,7 @@ function lpLogin(){
 }
 function afterLogin(){
   $('nav').style.display='flex';
+  __splashHide(); /* 🟩 WEB-SEPERTI-APLIKASI: dashboard siap -> splash pudar */
   setSaldo(user.saldo);goTab(0);
   /* 🟩 APK-SHELL: setelah masuk dashboard, eksekusi deep-link dari APK
      (?beli=<kode> / ?topup=1 / ?tab=N) — lihat blok di bawah. */
