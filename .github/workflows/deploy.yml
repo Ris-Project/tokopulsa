@@ -42,7 +42,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           
 
-      - name: Pasang webhook Telegram (1 bot: PPOB)
+      - name: Pasang webhook Telegram (1 bot PPOB)
         env:
           WEBHOOK_URL: ${{ vars.WEBHOOK_URL }}
           WEBHOOK_SECRET: ${{ vars.WEBHOOK_SECRET }}
