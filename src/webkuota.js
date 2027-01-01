@@ -2549,11 +2549,11 @@ label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;displa
 /* 🟩 REQ-OWNER (2026-12-04): wordmark TOKOPULSA (PNG transparan) di banner
    profil + jam & tanggal live (hari, tanggal, bulan, tahun — WIB). */
 .pblogo{display:block;width:min(250px,72%);height:auto;margin:0 auto 8px;filter:drop-shadow(0 4px 10px rgba(8,20,60,.28))}
-.nouser{display:inline-flex;align-items:center;gap:6px;margin:6px auto 2px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.30);border-radius:999px;padding:6px 14px;color:#fff;font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .12s ease}
-.nouser:active{transform:scale(.96);background:rgba(255,255,255,.30)}
-.nouser svg{opacity:.85}
+.nouser{display:inline-flex;align-items:center;gap:6px;margin:6px auto 2px;background:#DDE8FB;border:1px solid rgba(29,111,242,.22);border-radius:999px;padding:6px 14px;color:#1D6FF2;font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .12s ease}
+.nouser:active{transform:scale(.96);background:#CBDDF8}
+.nouser svg{opacity:.9}
 .nouser b{font-weight:800;letter-spacing:.3px;-webkit-user-select:all;user-select:all}
-.pbclock{margin-top:8px;font-size:11.5px;font-weight:800;letter-spacing:.4px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.30);border-radius:999px;padding:5px 12px;display:inline-block;color:#fff}
+.pbclock{margin-top:8px;font-size:11.5px;font-weight:800;letter-spacing:.4px;background:#DDE8FB;border:1px solid rgba(29,111,242,.22);border-radius:999px;padding:5px 12px;display:inline-block;color:#1D6FF2}
 .buybox{background:#EAF3FE;border-radius:12px;padding:4px 12px;margin-top:8px}
 .row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
 .row:last-child{border-bottom:none}
