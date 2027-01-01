@@ -1,9 +1,11 @@
 package com.tokopulsa.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
@@ -146,7 +148,7 @@ public class MainActivity extends Activity {
     // layar install dibuka sendiri begitu unduhan selesai.
     private static final String APK_VERSION_URL =
             "https://github.com/Ris-Project/tokopulsa/releases/latest/download/version.json";
-    private static final long UPDATE_CHECK_INTERVAL_MS = 30L * 60L * 1000L; // cek maks tiap 30 menit
+    private static final long UPDATE_CHECK_INTERVAL_MS = 2L * 60L * 1000L; // 🟩 cek TIAP BUKA aplikasi (batas 2 menit anti spam)
     private BroadcastReceiver updateReceiver;
 
     private String selectedCategory = "";
@@ -483,6 +485,9 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             autoRefreshMaybe();
+            // 🟩 AUTO-UPDATE: selama layar terbuka, cek versi baru juga
+            //    (dibatasi 2 menit — dialog pembaruan muncul sendiri)
+            checkAppUpdate();
             main.postDelayed(this, 45000L);
         }
     };
@@ -861,18 +866,75 @@ public class MainActivity extends Activity {
                 main.post(new Runnable() {
                     @Override
                     public void run() {
-                        startUpdateDownload(latest, vName, dlUrl);
+                        // 🟩 tampilkan DIALOG pembaruan (bukan unduh senyap)
+                        showUpdateDialog(latest, vName, dlUrl);
                     }
                 });
             }
         }, "tokopulsa-update").start();
     }
 
+    // 🟩 DIALOG PEMBARUAN — muncul SETIAP aplikasi dibuka saat ada versi baru
+    //   (REQ-OWNER: "pas dibuka aplikasi ada pemberitahuan update").
+    private void showUpdateDialog(final int latest, final String vName, final String dlUrl) {
+        try {
+            String ownName;
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                ownName = String.valueOf(pi.versionName);
+            } catch (Throwable t) {
+                ownName = "1.0." + ownVersionCode();
+            }
+            SharedPreferences p = getSharedPreferences("tokopulsa", MODE_PRIVATE);
+            final boolean sudahDiunduh = p.getInt("upd_last_dl", 0) >= latest;
+            String pesan = "Versi baru " + vName + " tersedia."
+                    + "\n\nVersi terpasang: " + ownName
+                    + "\nVersi baru   : " + vName
+                    + (sudahDiunduh
+                        ? "\n\n\u2705 File pembaruan sudah terunduh di folder Download \u2014 tinggal dipasang."
+                        : "\n\n\u2B07\uFE0F APK baru otomatis diunduh di latar belakang (ada notifikasi progres), lalu layar pemasangan terbuka sendiri.");
+            AlertDialog.Builder b = new AlertDialog.Builder(this);
+            b.setTitle("\uD83C\uDD95 Pembaruan TokoPulsa");
+            b.setMessage(pesan);
+            b.setCancelable(true);
+            b.setPositiveButton(sudahDiunduh ? "\uD83D\uDCE5 Pasang Sekarang" : "\uD83D\uDD04 Update Sekarang",
+                    new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dlg, int which) {
+                            if (sudahDiunduh) {
+                                long id = getSharedPreferences("tokopulsa", MODE_PRIVATE).getLong("upd_dl_id", -1);
+                                if (id > 0) openDownloadedApk(id);
+                                else startUpdateDownload(latest, vName, dlUrl);
+                            } else {
+                                startUpdateDownload(latest, vName, dlUrl);
+                            }
+                        }
+                    });
+            b.setNegativeButton("Nanti", null);
+            b.show();
+        } catch (Throwable t) {
+            // dialog gagal tampil → fallback: toast + unduh langsung
+            startUpdateDownload(latest, vName, dlUrl);
+        }
+    }
+
     private void startUpdateDownload(int code, String vName, String url) {
         try {
             SharedPreferences p = getSharedPreferences("tokopulsa", MODE_PRIVATE);
-            // anti unduh berulang: versi yang sudah pernah diunduh dilewati
-            if (p.getInt("upd_last_dl", 0) >= code) return;
+            // 🟩 versi ini sudah pernah diunduh? → buka filenya langsung
+            //   (anti unduh dobel); kalau filenya hilang → unduh ulang di bawah.
+            if (p.getInt("upd_last_dl", 0) >= code) {
+                long id0 = p.getLong("upd_dl_id", -1);
+                if (id0 > 0) {
+                    try {
+                        DownloadManager dm0 = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                        if (dm0 != null && dm0.getUriForDownloadedFile(id0) != null) {
+                            openDownloadedApk(id0);
+                            return;
+                        }
+                    } catch (Throwable ignore) { }
+                }
+            }
             p.edit().putInt("upd_last_dl", code).apply();
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
             req.setTitle("TokoPulsa " + vName);
@@ -884,7 +946,7 @@ public class MainActivity extends Activity {
             if (dm == null) return;
             long id = dm.enqueue(req);
             p.edit().putLong("upd_dl_id", id).apply();
-            Toast.makeText(this, "Pembaruan TokoPulsa " + vName + " ditemukan \u2014 mengunduh otomatis\u2026", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Mengunduh pembaruan TokoPulsa " + vName + "\u2026", Toast.LENGTH_LONG).show();
         } catch (Throwable t) {
             Toast.makeText(this, "Gagal memulai unduh pembaruan: " + t.getMessage(), Toast.LENGTH_SHORT).show();
         }
