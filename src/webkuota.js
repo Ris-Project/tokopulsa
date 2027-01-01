@@ -2491,7 +2491,7 @@ label{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.3px;displa
 /* 🟩 REQ-OWNER (2026-12-03): feed INFORMASI gaya percakapan (info terbaru tersemat di atas) */
 .chat{display:flex;gap:10px;margin-bottom:12px;align-items:flex-start}
 .chat .av{width:38px;height:38px;border-radius:50%;background:linear-gradient(160deg,var(--t1),var(--t2));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex:none;box-shadow:0 3px 8px rgba(22,104,232,.25)}
-.chat .bub{background:#fff;border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:10px 12px;font-size:13px;line-height:1.6;box-shadow:0 1px 5px rgba(12,42,110,.05);min-width:0;flex:1;word-break:break-word}
+.chat .bub{background:#fff;border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:10px 12px;font-size:15px;line-height:1.6;box-shadow:0 1px 5px rgba(12,42,110,.05);min-width:0;flex:1;word-break:break-word}
 .chat .meta{font-size:10px;color:var(--mut);margin-top:6px;font-weight:700;display:flex;align-items:center;gap:6px}
 .chat.new .bub{border:1.5px solid var(--t3);background:#F0F6FE}
 .pinned{display:inline-block;background:var(--t3);color:#fff;font-size:8.5px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.5px}
